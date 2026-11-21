@@ -103,16 +103,16 @@ export function App() {
     <div className="min-h-screen flex flex-col bg-[#080b11] text-slate-100 selection:bg-rose-500 selection:text-white">
       {/* Top Header Navbar */}
       <header className="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between">
           {/* Logo */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 via-pink-500 to-rose-600 flex items-center justify-center text-white shadow-lg shadow-rose-500/30">
-              <Film size={22} />
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-rose-500 via-pink-500 to-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-500/30">
+              <Film size={18} />
             </div>
             <div>
-              <span className="font-extrabold text-lg tracking-tight text-white flex items-center gap-1.5 font-['Outfit']">
+              <span className="font-extrabold text-base sm:text-lg tracking-tight text-white flex items-center gap-1.5 font-['Outfit']">
                 SnapTogether
-                <span className="text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30">
+                <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30 hidden xs:inline">
                   Photobooth
                 </span>
               </span>
@@ -120,14 +120,14 @@ export function App() {
           </div>
 
           {/* Quick Header Actions */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             {screen === 'customizer' ? (
               <button
                 onClick={handleRetake}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700"
               >
-                <Camera size={14} />
-                Yeni Çekim
+                <Camera size={13} />
+                <span>Yeni Çekim</span>
               </button>
             ) : (
               <button
@@ -136,13 +136,13 @@ export function App() {
                   setIsDuoModalOpen(true);
                   if (!peerId) handleCreateRoom();
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                className={`flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-xl text-xs font-semibold border transition ${
                   isConnected
                     ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                     : 'bg-rose-600/15 border-rose-500/30 text-rose-300 hover:bg-rose-600/25'
                 }`}
               >
-                <Users size={14} />
+                <Users size={13} />
                 <span>{isConnected ? '2 Kişi Bağlı' : 'Arkadaşını Çağır'}</span>
               </button>
             )}

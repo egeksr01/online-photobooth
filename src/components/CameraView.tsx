@@ -327,20 +327,13 @@ export const CameraView: React.FC<CameraViewProps> = ({
         ctx.restore();
       }
 
-      // 3. Subtle aesthetic dividing line between the two persons
+      // 3. Clean subtle dividing line between the two persons
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(halfWidth, 0);
       ctx.lineTo(halfWidth, canvas.height);
       ctx.stroke();
-
-      // Mini duo heart badge in the middle
-      ctx.fillStyle = '#f43f5e';
-      ctx.font = '28px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('❤️', halfWidth, canvas.height / 2);
     }
 
     return canvas.toDataURL('image/jpeg', 0.92);
@@ -428,36 +421,36 @@ export const CameraView: React.FC<CameraViewProps> = ({
       )}
 
       {/* Top Controls Bar */}
-      <div className="w-full flex items-center justify-between mb-4 bg-slate-900/80 backdrop-blur-md px-5 py-3 rounded-2xl border border-slate-800 shadow-lg">
+      <div className="w-full flex items-center justify-between gap-1.5 mb-3 bg-slate-900/90 backdrop-blur-md p-2 sm:px-4 sm:py-3 rounded-2xl border border-slate-800 shadow-lg">
         {/* Mode Switcher: Solo vs Duo */}
-        <div className="flex items-center gap-2">
-          <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <div className="flex items-center gap-1.5">
+          <div className="flex bg-slate-950 p-0.5 sm:p-1 rounded-xl border border-slate-800 text-xs">
             <button
               onClick={() => onModeChange('solo')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold transition ${
                 mode === 'solo'
                   ? 'bg-rose-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <User size={14} />
-              Solo
+              <User size={13} />
+              <span>Solo</span>
             </button>
             <button
               onClick={() => {
                 onModeChange('duo');
                 if (!isDuoConnected) onOpenDuoModal();
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold transition ${
                 mode === 'duo'
                   ? 'bg-rose-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Users size={14} />
-              2 Kişi Online
+              <Users size={13} />
+              <span>2 Kişi</span>
               {isDuoConnected && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
               )}
             </button>
           </div>
@@ -465,58 +458,58 @@ export const CameraView: React.FC<CameraViewProps> = ({
           {mode === 'duo' && (
             <button
               onClick={onOpenDuoModal}
-              className={`text-xs px-3 py-1.5 rounded-xl border font-medium flex items-center gap-1.5 transition ${
+              className={`text-[11px] px-2.5 py-1.5 rounded-xl border font-medium flex items-center gap-1 transition ${
                 isDuoConnected
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                   : 'bg-rose-500/10 border-rose-500/30 text-rose-300 animate-pulse'
               }`}
             >
-              <Users size={14} />
-              {isDuoConnected ? 'Oda Bağlı' : 'Odaya Davet Et'}
+              <Users size={12} />
+              <span>{isDuoConnected ? 'Bağlı' : 'Davet'}</span>
             </button>
           )}
         </div>
 
         {/* Camera and Flash Utility Toggles */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           {/* Flash Toggle */}
           <button
             onClick={() => setIsFlashEnabled(!isFlashEnabled)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
               isFlashEnabled
                 ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
                 : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
             }`}
             title="Karanlık ortam flaşı (ekran parlatma)"
           >
-            {isFlashEnabled ? <Zap size={15} /> : <ZapOff size={15} />}
-            <span>Flaş {isFlashEnabled ? 'Açık' : 'Kapalı'}</span>
+            {isFlashEnabled ? <Zap size={14} /> : <ZapOff size={14} />}
+            <span className="text-[11px] hidden sm:inline">Flaş</span>
+          </button>
+
+          {/* Flip Camera */}
+          <button
+            onClick={toggleCameraFacing}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white hover:border-slate-700 transition"
+            title="Kamerayı Çevir (Ön / Arka)"
+          >
+            <FlipHorizontal size={14} />
+            <span className="text-[11px]">{cameraFacing === 'user' ? 'Ön' : 'Arka'}</span>
           </button>
 
           {/* Mic Toggle (Duo Mode) */}
           {mode === 'duo' && (
             <button
               onClick={toggleMic}
-              className={`p-2 rounded-xl text-xs font-semibold border transition ${
+              className={`p-1.5 sm:p-2 rounded-xl text-xs font-semibold border transition ${
                 isMicMuted
                   ? 'bg-red-500/20 border-red-500/40 text-red-300'
                   : 'bg-slate-950 border-slate-800 text-slate-300 hover:text-white'
               }`}
               title={isMicMuted ? 'Mikrofonu Aç' : 'Mikrofonu Kapat'}
             >
-              {isMicMuted ? <MicOff size={16} /> : <Mic size={16} />}
+              {isMicMuted ? <MicOff size={15} /> : <Mic size={15} />}
             </button>
           )}
-
-          {/* Flip Camera */}
-          <button
-            onClick={toggleCameraFacing}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white hover:border-slate-700 transition"
-            title="Kamerayı Çevir (Ön / Arka)"
-          >
-            <FlipHorizontal size={15} />
-            <span>{cameraFacing === 'user' ? 'Ön Kamera' : 'Arka Kamera'}</span>
-          </button>
         </div>
       </div>
 
@@ -616,11 +609,6 @@ export const CameraView: React.FC<CameraViewProps> = ({
                 Arkadaşın
               </div>
             </div>
-
-            {/* Center Heart / Connection Badge */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-rose-600/90 text-white flex items-center justify-center text-sm shadow-lg border-2 border-white/40 pointer-events-none">
-              ❤️
-            </div>
           </div>
         )}
 
@@ -628,8 +616,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
         {countdown !== null && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
             <div className="relative flex items-center justify-center">
-              <span className="w-36 h-36 rounded-full border-4 border-rose-500/40 animate-pulse-ring absolute" />
-              <div className="w-28 h-28 rounded-full bg-rose-600/90 text-white font-extrabold text-6xl flex items-center justify-center shadow-2xl border-2 border-white/60 animate-bounce">
+              <span className="w-28 h-28 sm:w-36 sm:h-36 rounded-full border-4 border-rose-500/40 animate-pulse-ring absolute" />
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-rose-600/95 text-white font-extrabold text-5xl sm:text-6xl flex items-center justify-center shadow-2xl border-2 border-white/60 animate-bounce">
                 {countdown}
               </div>
             </div>
@@ -638,30 +626,30 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
         {/* Current Shot Badge (e.g. 1/4) */}
         {isCapturing && (
-          <div className="absolute top-4 right-4 z-20 bg-rose-600/90 backdrop-blur-md text-white font-bold text-xs px-3.5 py-1.5 rounded-full shadow-lg border border-white/30 flex items-center gap-1.5 animate-pulse">
-            <Camera size={14} />
+          <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 bg-rose-600/90 backdrop-blur-md text-white font-bold text-xs px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full shadow-lg border border-white/30 flex items-center gap-1.5 animate-pulse">
+            <Camera size={13} />
             <span>Kare {currentShot} / 4</span>
           </div>
         )}
 
         {/* Status Cue bar */}
         {isCapturing && (
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-black/70 backdrop-blur-md px-4 py-1.5 rounded-full text-xs font-semibold text-rose-300 border border-white/10 shadow-lg">
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 bg-black/75 backdrop-blur-md px-3.5 py-1 rounded-full text-xs font-semibold text-rose-300 border border-white/10 shadow-lg whitespace-nowrap">
             {statusMessage}
           </div>
         )}
       </div>
 
-      {/* Captured 4 Mini Thumbnails Bar */}
-      <div className="w-full flex items-center justify-between gap-4 mt-6">
-        {/* 4 Photo Progress Slots */}
-        <div className="flex items-center gap-2.5">
+      {/* Captured 4 Mini Thumbnails & Shutter Button */}
+      <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 mt-3 sm:mt-5">
+        {/* 4 Photo Progress Slots (Centered on mobile) */}
+        <div className="flex items-center justify-center gap-2 sm:gap-2.5">
           {[0, 1, 2, 3].map((idx) => {
             const photo = capturedPhotos[idx];
             return (
               <div
                 key={idx}
-                className={`relative w-14 h-14 md:w-16 md:h-16 rounded-xl border overflow-hidden flex items-center justify-center transition-all ${
+                className={`relative w-12 h-12 sm:w-16 sm:h-16 rounded-xl border overflow-hidden flex items-center justify-center transition-all ${
                   photo
                     ? 'border-rose-500 ring-2 ring-rose-500/30'
                     : currentShot === idx + 1 && isCapturing
@@ -679,20 +667,20 @@ export const CameraView: React.FC<CameraViewProps> = ({
           })}
         </div>
 
-        {/* Large Shutter Button */}
-        <div>
+        {/* Large Shutter Button (Full width on mobile, auto on desktop) */}
+        <div className="w-full sm:w-auto">
           <button
             disabled={isCapturing || hasCameraPermission === false}
             onClick={start4ShotSequence}
-            className={`group relative flex items-center gap-3 px-8 py-4 rounded-2xl font-extrabold text-base transition-all shadow-xl ${
+            className={`w-full sm:w-auto flex items-center justify-center gap-2.5 px-6 py-3.5 sm:px-8 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base transition-all shadow-xl ${
               isCapturing
                 ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                : 'bg-gradient-to-r from-rose-500 via-pink-500 to-rose-600 hover:from-rose-400 hover:to-pink-500 text-white shadow-rose-500/30 hover:scale-105 active:scale-95'
+                : 'bg-gradient-to-r from-rose-500 via-pink-500 to-rose-600 hover:from-rose-400 hover:to-pink-500 text-white shadow-rose-500/30 hover:scale-[1.02] active:scale-95'
             }`}
           >
-            <Camera size={22} className={isCapturing ? 'animate-spin' : 'group-hover:rotate-12 transition-transform'} />
+            <Camera size={19} className={isCapturing ? 'animate-spin' : ''} />
             <span>{isCapturing ? `Çekiliyor (${currentShot}/4)...` : '4 Kare Çekimi Başlat'}</span>
-            <Sparkles size={18} className="text-amber-300 animate-pulse" />
+            <Sparkles size={16} className="text-amber-300 animate-pulse" />
           </button>
         </div>
       </div>

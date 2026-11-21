@@ -112,52 +112,52 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
   const currentTheme = frameBgStyles[config.frameColor] || frameBgStyles.black;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 py-8">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
       {/* Top Bar Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-2.5">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-white flex items-center gap-2">
             <span>Film Şeridi Tasarımı</span>
-            <Sparkles className="text-rose-400 animate-pulse" size={24} />
+            <Sparkles className="text-rose-400 animate-pulse" size={20} />
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
             4 kareniz hazır! Çıktı rengini, düzenini ve filtreleri özelleştirip hemen indirin.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <button
             onClick={onRetake}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+            className="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
           >
-            <RotateCcw size={16} />
+            <RotateCcw size={15} />
             Yeniden Çek
           </button>
 
           <button
             onClick={handleCopyImage}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+            className="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
           >
-            {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
+            {copied ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
             {copied ? 'Kopyalandı!' : 'Kopyala'}
           </button>
 
           <button
             disabled={isExporting}
             onClick={handleDownload}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white shadow-lg shadow-rose-500/25 transition disabled:opacity-50"
+            className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:px-6 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white shadow-lg shadow-rose-500/25 transition disabled:opacity-50"
           >
-            <Download size={18} />
-            {isExporting ? 'Hazırlanıyor...' : 'Yüksek Kalitede İndir (.PNG)'}
+            <Download size={16} />
+            {isExporting ? 'Hazırlanıyor...' : 'Fotoğrafı İndir (.PNG)'}
           </button>
         </div>
       </div>
 
       {/* Main Workspace: Left Controls, Right Preview */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
         {/* Left Control Panel (5 Cols) */}
-        <div className="lg:col-span-5 space-y-6 bg-slate-900/80 border border-slate-800/80 backdrop-blur-md p-6 rounded-3xl shadow-xl">
+        <div className="lg:col-span-5 space-y-5 sm:space-y-6 bg-slate-900/80 border border-slate-800/80 backdrop-blur-md p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xl">
           {/* 1. Layout Selection */}
           <div>
             <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2 mb-3">
