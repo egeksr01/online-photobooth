@@ -1,0 +1,34 @@
+export type PhotoboothMode = 'solo' | 'duo';
+
+export type StripLayout = 'strip' | 'grid2x2';
+
+export type FrameColor = 'black' | 'white' | 'cream' | 'pink' | 'navy';
+
+export type PhotoFilter = 'normal' | 'bw' | 'vintage' | 'warm' | 'cool' | 'soft';
+
+export interface StickerItem {
+  id: string;
+  emoji: string;
+  x: number; // percentage 0-100
+  y: number; // percentage 0-100
+  size: number;
+}
+
+export interface PhotoboothConfig {
+  layout: StripLayout;
+  frameColor: FrameColor;
+  filter: PhotoFilter;
+  headerText: string;
+  footerText: string;
+  showDate: boolean;
+  stickers: StickerItem[];
+}
+
+export type WebRTCMessage =
+  | { type: 'READY'; peerId: string }
+  | { type: 'START_CAPTURE' }
+  | { type: 'COUNTDOWN_TICK'; count: number; shotIndex: number }
+  | { type: 'FLASH_TRIGGER' }
+  | { type: 'PHOTOS_SYNC'; photos: string[] }
+  | { type: 'CANCEL_CAPTURE' }
+  | { type: 'CHAT_MESSAGE'; text: string; sender: string };
