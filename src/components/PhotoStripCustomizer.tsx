@@ -164,7 +164,7 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
               <Columns size={15} className="text-rose-400" />
               1. Şerit Düzeni (Layout)
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <button
                 onClick={() => setConfig((p) => ({ ...p, layout: 'strip' }))}
                 className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl text-sm font-semibold border transition ${
@@ -187,6 +187,18 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
               >
                 <Grid2X2 size={18} />
                 Kare 2x2 Grid
+              </button>
+
+              <button
+                onClick={() => setConfig((p) => ({ ...p, layout: 'film' }))}
+                className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl text-sm font-semibold border transition ${
+                  config.layout === 'film'
+                    ? 'bg-rose-500/15 border-rose-500 text-white shadow-md'
+                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-900'
+                }`}
+              >
+                <Sparkles size={18} />
+                Klasik Film Şeridi
               </button>
             </div>
           </div>
@@ -382,6 +394,88 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                   <p className={`text-[9px] font-bold tracking-widest pt-2 ${currentTheme.subtext}`}>
                     SNAP TOGETHER PHOTOBOOTH
                   </p>
+                </div>
+
+                {/* Stickers rendered overlay */}
+                {config.stickers.map((s) => (
+                  <span
+                    key={s.id}
+                    className="absolute select-none pointer-events-none drop-shadow-md"
+                    style={{
+                      left: `${s.x}%`,
+                      top: `${s.y}%`,
+                      fontSize: `${s.size}px`,
+                      transform: 'translate(-50%, -50%)',
+                    }}
+                  >
+                    {s.emoji}
+                  </span>
+                ))}
+              </div>
+            ) : config.layout === 'film' ? (
+              /* Classic Film Strip Preview */
+              <div className="relative w-full max-w-[340px]">
+                {/* Film strip container */}
+                <div className={`relative ${currentTheme.bg} rounded-2xl border ${currentTheme.border} shadow-2xl transition-all duration-300 overflow-hidden`}>
+                  {/* Film sprocket holes - top */}
+                  <div className="flex justify-between px-2 py-2">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <div key={`top-${i}`} className="w-3 h-4 rounded-sm bg-black/60 border border-white/10" />
+                    ))}
+                  </div>
+
+                  <div className="px-5 py-1">
+                    {/* Header text */}
+                    {config.headerText && (
+                      <div className={`text-center font-bold tracking-[0.25em] text-sm mb-3 ${currentTheme.text}`}>
+                        {config.headerText.toUpperCase()}
+                      </div>
+                    )}
+
+                    {/* 4 Photos Vertical */}
+                    <div className="space-y-2">
+                      {photos.slice(0, 4).map((photo, index) => (
+                        <div key={index} className="relative">
+                          <div className="relative w-full aspect-[4/3] rounded-sm overflow-hidden bg-black/10 border-2 border-black/30 shadow-inner">
+                            <img
+                              src={photo}
+                              alt={`Pose ${index + 1}`}
+                              className="w-full h-full object-cover"
+                              style={{ filter: FILTER_CSS_MAP[config.filter] }}
+                            />
+                          </div>
+                          {/* Frame number */}
+                          <div className={`absolute -right-1 top-0 text-[8px] font-mono ${currentTheme.subtext}`}>
+                            {index + 1}A
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Footer text */}
+                    <div className="mt-3 text-center space-y-1 pb-1">
+                      {config.footerText && (
+                        <p className={`font-serif italic text-base font-semibold ${currentTheme.text}`}>
+                          {config.footerText}
+                        </p>
+                      )}
+                      {config.showDate && (
+                        <p className={`font-mono text-[11px] tracking-widest ${currentTheme.subtext}`}>
+                          ★ {new Date().toLocaleDateString('tr-TR')} • {new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ★
+                        </p>
+                      )}
+                      <p className={`text-[9px] font-bold tracking-widest pt-1 ${currentTheme.subtext}`}>
+                        SNAP TOGETHER PHOTOBOOTH
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Film sprocket holes - bottom */}
+                  <div className="flex justify-between px-2 py-2">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <div key={`bot-${i}`} className="w-3 h-4 rounded-sm bg-black/60 border border-white/10" />
+                    ))}
+                  </div>
                 </div>
 
                 {/* Stickers rendered overlay */}

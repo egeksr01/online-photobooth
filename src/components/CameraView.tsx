@@ -26,7 +26,7 @@ interface CameraViewProps {
   // New optional props used by App
   isHost?: boolean;
   onSendMessage?: (msg: any) => void;
-  incomingShot?: { data: string; index: number } | null;
+  incomingShot?: { photo: string; shotIndex: number } | null;
 }
 
 
@@ -40,9 +40,9 @@ export const CameraView: React.FC<CameraViewProps> = ({
   onTriggerCaptureBroadcast,
   externalCaptureTrigger,
   onLocalStreamChange,
-  isHost,
-  onSendMessage,
-  incomingShot,
+  isHost: _isHost,
+  onSendMessage: _onSendMessage,
+  incomingShot: _incomingShot,
 }: CameraViewProps) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -399,122 +399,19 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
 // Helper that shows flash while capturing
 const captureWithFlash = async (): Promise<string> => {
-  setIsFlashing(true);
-  // Let the UI render the flash overlay before heavy canvas work
-  await new Promise(r => requestAnimationFrame(r));
+  if (isFlashEnabled) {
+    setIsFlashing(true);
+    // Let the UI render the flash overlay before heavy canvas work
+    await new Promise(r => requestAnimationFrame(r));
+    await new Promise(r => setTimeout(r, 150));
+  }
   const data = captureFrame();
-  setIsFlashing(false);
+  if (isFlashEnabled) {
+    await new Promise(r => setTimeout(r, 100));
+    setIsFlashing(false);
+  }
   return data;
 };
-    const canvas = document.createElement('canvas');
-    canvas.width = 1280;
-    canvas.height = 960;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return '';
-
-    const localVideo = localVideoRef.current;
-    const remoteVideo = remoteVideoRef.current;
-
-    if (mode === 'solo' || !isDuoConnected || !remoteVideo) {
-      // Solo Mode: Single centered/mirrored shot
-      if (localVideo) {
-        ctx.save();
-        // Mirror horizontally for natural front selfie view
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-
-        // Draw cover
-        const vRatio = localVideo.videoWidth / localVideo.videoHeight;
-        const cRatio = canvas.width / canvas.height;
-        let sWidth = localVideo.videoWidth;
-        let sHeight = localVideo.videoHeight;
-        let sx = 0;
-        let sy = 0;
-
-        if (vRatio > cRatio) {
-          sWidth = localVideo.videoHeight * cRatio;
-          sx = (localVideo.videoWidth - sWidth) / 2;
-        } else {
-          sHeight = localVideo.videoWidth / cRatio;
-          sy = (localVideo.videoHeight - sHeight) / 2;
-        }
-
-        ctx.drawImage(localVideo, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
-        ctx.restore();
-      }
-    } else {
-      // Duo Mode: Split side-by-side composite
-      const halfWidth = canvas.width / 2;
-
-      // 1. Draw Local User on Left Half
-      if (localVideo) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, halfWidth, canvas.height);
-        ctx.clip();
-
-        ctx.translate(halfWidth, 0);
-        ctx.scale(-1, 1);
-
-        const vRatio = localVideo.videoWidth / localVideo.videoHeight;
-        const targetRatio = halfWidth / canvas.height;
-        let sWidth = localVideo.videoWidth;
-        let sHeight = localVideo.videoHeight;
-        let sx = 0;
-        let sy = 0;
-
-        if (vRatio > targetRatio) {
-          sWidth = localVideo.videoHeight * targetRatio;
-          sx = (localVideo.videoWidth - sWidth) / 2;
-        } else {
-          sHeight = localVideo.videoWidth / targetRatio;
-          sy = (localVideo.videoHeight - sHeight) / 2;
-        }
-
-        ctx.drawImage(localVideo, sx, sy, sWidth, sHeight, 0, 0, halfWidth, canvas.height);
-        ctx.restore();
-      }
-
-      // 2. Draw Remote User on Right Half
-      if (remoteVideo) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(halfWidth, 0, halfWidth, canvas.height);
-        ctx.clip();
-
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-
-        const vRatio = remoteVideo.videoWidth / remoteVideo.videoHeight;
-        const targetRatio = halfWidth / canvas.height;
-        let sWidth = remoteVideo.videoWidth;
-        let sHeight = remoteVideo.videoHeight;
-        let sx = 0;
-        let sy = 0;
-
-        if (vRatio > targetRatio) {
-          sWidth = remoteVideo.videoHeight * targetRatio;
-          sx = (remoteVideo.videoWidth - sWidth) / 2;
-        } else {
-          sHeight = remoteVideo.videoWidth / targetRatio;
-          sy = (remoteVideo.videoHeight - sHeight) / 2;
-        }
-
-        ctx.drawImage(remoteVideo, sx, sy, sWidth, sHeight, 0, 0, halfWidth, canvas.height);
-        ctx.restore();
-      }
-
-      // 3. Clean subtle dividing line between the two persons
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(halfWidth, 0);
-      ctx.lineTo(halfWidth, canvas.height);
-      ctx.stroke();
-    }
-
-    return canvas.toDataURL('image/jpeg', 0.92);
-  };
 
   // Run the 4 consecutive shots sequence
   const start4ShotSequence = useCallback(async () => {
@@ -544,24 +441,13 @@ const captureWithFlash = async (): Promise<string> => {
 
       setCountdown(null);
 
-      // Flash illumination (if flash enabled)
-      if (isFlashEnabled) {
-        setIsFlashing(true);
-        // Wait 150ms for screen brightness to peak and illuminate subject
-        await delay(150);
-      }
-
-      // Shutter sound & capture
+      // Flash + Capture using helper
       playShutterSound();
-      const photoData = captureFrame();
+      const photoData = await captureWithFlash();
       photos.push(photoData);
       setCapturedPhotos([...photos]);
 
-      if (isFlashEnabled) {
-        // Flash fadeout
-        await delay(150);
-        setIsFlashing(false);
-      }
+      // Brief pause after flash
 
       // Pause between shots (except after the 4th shot)
       if (shotIndex < 4) {

@@ -80,9 +80,114 @@ export async function generatePhotoboothCanvas(
   if (!ctx) throw new Error('Could not get canvas context');
 
   const colorScheme = FRAME_BG_COLORS[config.frameColor] || FRAME_BG_COLORS.black;
-  const isStrip = config.layout === 'strip';
 
-  if (isStrip) {
+  if (config.layout === 'film') {
+    // Classic Film Strip Layout
+    const width = 1200;
+    const padding = 70;
+    const sprocketHeight = 50;
+    const sprocketWidth = 36;
+    const sprocketGap = 10;
+    const gap = 35;
+    const photoWidth = width - padding * 2;
+    const photoHeight = Math.round(photoWidth * 0.72);
+    const headerHeight = config.headerText ? 120 : 60;
+    const footerHeight = 220;
+    const totalHeight = sprocketHeight + headerHeight + 4 * photoHeight + 3 * gap + footerHeight + sprocketHeight;
+
+    canvas.width = width;
+    canvas.height = totalHeight;
+
+    // Background
+    ctx.fillStyle = colorScheme.bg;
+    ctx.fillRect(0, 0, width, totalHeight);
+
+    // Draw sprocket holes (top)
+    const numSprockets = 10;
+    const sprocketAreaWidth = width - 40;
+    const sprocketSpacing = sprocketAreaWidth / numSprockets;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    for (let i = 0; i < numSprockets; i++) {
+      const sx = 20 + i * sprocketSpacing + (sprocketSpacing - sprocketWidth) / 2;
+      ctx.beginPath();
+      ctx.roundRect(sx, sprocketGap, sprocketWidth, sprocketHeight - sprocketGap * 2, 4);
+      ctx.fill();
+    }
+
+    // Draw sprocket holes (bottom)
+    for (let i = 0; i < numSprockets; i++) {
+      const sx = 20 + i * sprocketSpacing + (sprocketSpacing - sprocketWidth) / 2;
+      ctx.beginPath();
+      ctx.roundRect(sx, totalHeight - sprocketHeight + sprocketGap, sprocketWidth, sprocketHeight - sprocketGap * 2, 4);
+      ctx.fill();
+    }
+
+    // Header Text
+    let currentY = sprocketHeight + 20;
+    if (config.headerText) {
+      ctx.fillStyle = colorScheme.text;
+      ctx.font = '700 38px "Outfit", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '6px';
+      ctx.fillText(config.headerText.toUpperCase(), width / 2, currentY + 45);
+      currentY += headerHeight;
+    } else {
+      currentY += 20;
+    }
+
+    // Draw 4 Photos
+    images.slice(0, 4).forEach((img, i) => {
+      const y = currentY + i * (photoHeight + gap);
+
+      ctx.save();
+      ctx.filter = FILTER_CANVAS_MAP[config.filter] || 'none';
+      drawImageCover(ctx, img, padding, y, photoWidth, photoHeight, 4);
+      ctx.restore();
+
+      // Thicker film-style border
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(padding, y, photoWidth, photoHeight, 4);
+      ctx.stroke();
+
+      // Frame number label
+      ctx.fillStyle = colorScheme.subtext;
+      ctx.font = '500 16px "Courier New", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${i + 1}A`, width - padding + 30, y + 20);
+    });
+
+    // Footer Area
+    const footerY = currentY + 4 * photoHeight + 3 * gap + 50;
+
+    if (config.footerText) {
+      ctx.fillStyle = colorScheme.text;
+      ctx.font = '600 36px "Playfair Display", serif';
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '2px';
+      ctx.fillText(config.footerText, width / 2, footerY + 30);
+    }
+
+    if (config.showDate) {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+      ctx.fillStyle = colorScheme.subtext;
+      ctx.font = '500 24px "Outfit", monospace';
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '3px';
+      ctx.fillText(`★ ${dateStr} • ${timeStr} ★`, width / 2, footerY + (config.footerText ? 85 : 45));
+    }
+
+    ctx.fillStyle = colorScheme.subtext;
+    ctx.font = '700 18px "Outfit", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.letterSpacing = '5px';
+    ctx.fillText('SNAP TOGETHER PHOTOBOOTH', width / 2, totalHeight - sprocketHeight - 20);
+
+  } else if (config.layout === 'strip') {
     // 1x4 Vertical Photostrip (Standard high quality 1200 x 3800)
     const width = 1200;
     const padding = 70;
