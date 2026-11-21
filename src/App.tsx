@@ -12,6 +12,7 @@ export function App() {
   const [isDuoModalOpen, setIsDuoModalOpen] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [externalCaptureTrigger, setExternalCaptureTrigger] = useState<number>(0);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
 
   // WebRTC hook
   const {
@@ -24,7 +25,7 @@ export function App() {
     joinRoom,
     sendMessage,
     onMessage,
-  } = useWebRTC(null);
+  } = useWebRTC(localStream);
 
   // Handle incoming WebRTC messages from peer
   useEffect(() => {
@@ -164,6 +165,7 @@ export function App() {
             onPhotosComplete={handlePhotosComplete}
             onTriggerCaptureBroadcast={handleTriggerCaptureBroadcast}
             externalCaptureTrigger={externalCaptureTrigger}
+            onLocalStreamChange={setLocalStream}
           />
         ) : (
           <PhotoStripCustomizer photos={photos} onRetake={handleRetake} />

@@ -23,6 +23,7 @@ interface CameraViewProps {
   onPhotosComplete: (photos: string[]) => void;
   onTriggerCaptureBroadcast?: () => void;
   externalCaptureTrigger?: number; // timestamp trigger from peer
+  onLocalStreamChange?: (stream: MediaStream | null) => void;
 }
 
 export const CameraView: React.FC<CameraViewProps> = ({
@@ -34,13 +35,16 @@ export const CameraView: React.FC<CameraViewProps> = ({
   onPhotosComplete,
   onTriggerCaptureBroadcast,
   externalCaptureTrigger,
-}) => {
+  onLocalStreamChange,
+}: CameraViewProps) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string>('');
   const [isMicMuted, setIsMicMuted] = useState<boolean>(false);
   const [isFlashEnabled, setIsFlashEnabled] = useState<boolean>(true);
   const [isFlashing, setIsFlashing] = useState<boolean>(false);
@@ -52,39 +56,114 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const [capturedPhotos, setCapturedPhotos] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<string>('Hazır');
 
-  // Start Camera
+  // Start Camera with progressive mobile fallbacks
   const startCamera = useCallback(async (facing: 'user' | 'environment') => {
-    try {
-      if (localStream) {
-        localStream.getTracks().forEach((track) => track.stop());
+    // 1. Insecure HTTP check on mobile
+    if (typeof window !== 'undefined' && (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)) {
+      setHasCameraPermission(false);
+      if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') {
+        setErrorMessage('Mobil tarayıcılarda kamera için HTTPS (Vercel) bağlantısı şarttır. Lütfen Vercel linkiniz üzerinden (https://) açınız.');
+      } else {
+        setErrorMessage('Tarayıcınız kamera API desteği sunmuyor veya engellenmiş.');
       }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          facingMode: facing,
-        },
-        audio: true,
-      });
+      return;
+    }
 
+    try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+
+      let stream: MediaStream | null = null;
+
+      // Tier 1: Mobile-friendly 720p constraints
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facing },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        });
+      } catch (e1) {
+        console.warn('Tier 1 camera constraints failed, trying Tier 2:', e1);
+        try {
+          // Tier 2: Simple facingMode
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facing },
+            audio: false,
+          });
+        } catch (e2) {
+          console.warn('Tier 2 failed, falling back to basic video:', e2);
+          // Tier 3: Basic video
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        }
+      }
+
+      if (!stream) {
+        throw new Error('Kamera akışı başlatılamadı.');
+      }
+
+      // If duo mode, try to gracefully attach audio without breaking video
+      if (mode === 'duo') {
+        try {
+          const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const audioTrack = audioStream.getAudioTracks()[0];
+          if (audioTrack) {
+            stream.addTrack(audioTrack);
+          }
+        } catch (audioErr) {
+          console.warn('Microphone permission ignored or denied:', audioErr);
+        }
+      }
+
+      streamRef.current = stream;
       setLocalStream(stream);
+      if (onLocalStreamChange) {
+        onLocalStreamChange(stream);
+      }
       setHasCameraPermission(true);
+      setErrorMessage('');
 
       if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
+        const v = localVideoRef.current;
+        v.srcObject = stream;
+        v.muted = true;
+        v.playsInline = true;
+        v.setAttribute('playsinline', 'true');
+        v.setAttribute('webkit-playsinline', 'true');
+        v.onloadedmetadata = () => {
+          v.play().catch((playErr) => console.log('Autoplay handled:', playErr));
+        };
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Kamera erişim hatası:', err);
       setHasCameraPermission(false);
+      const errName = (err as { name?: string })?.name || '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setErrorMessage('Kamera izni reddedildi. Tarayıcınızın kilit/site ayarlarından kamera iznine "İzin Ver" deyiniz.');
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setErrorMessage('Cihazınızda kullanılabilir kamera bulunamadı.');
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        setErrorMessage('Kamera şu an başka bir uygulama (Instagram, WhatsApp vb.) tarafından kullanılıyor.');
+      } else if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') {
+        setErrorMessage('Mobil cihazlarda kamera açmak için HTTPS bağlantısı şarttır. Lütfen Vercel linkiniz üzerinden açınız.');
+      } else {
+        setErrorMessage('Kamera başlatılamadı. Lütfen sayfayı yenileyip izin verin.');
+      }
     }
-  }, [localStream]);
+  }, [mode, onLocalStreamChange]);
 
   // Initial camera startup
   useEffect(() => {
     startCamera(cameraFacing);
     return () => {
-      if (localStream) {
-        localStream.getTracks().forEach((track) => track.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);
@@ -92,7 +171,14 @@ export const CameraView: React.FC<CameraViewProps> = ({
   // Sync remote video stream
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
-      remoteVideoRef.current.srcObject = remoteStream;
+      const v = remoteVideoRef.current;
+      v.srcObject = remoteStream;
+      v.playsInline = true;
+      v.setAttribute('playsinline', 'true');
+      v.setAttribute('webkit-playsinline', 'true');
+      v.onloadedmetadata = () => {
+        v.play().catch((e) => console.log('Remote play error:', e));
+      };
     }
   }, [remoteStream]);
 
@@ -411,19 +497,21 @@ export const CameraView: React.FC<CameraViewProps> = ({
       {/* Main Viewfinder Screen */}
       <div className="relative w-full aspect-[4/3] md:aspect-[16/10] bg-slate-950 rounded-3xl overflow-hidden border-2 border-slate-800 shadow-2xl flex items-center justify-center">
         {hasCameraPermission === false ? (
-          <div className="text-center p-6 space-y-3">
-            <Camera size={48} className="mx-auto text-slate-600" />
-            <p className="text-base font-semibold text-slate-300">
-              Kamera erişimine izin verilmedi.
+          <div className="text-center p-6 space-y-3 max-w-md">
+            <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
+              <Camera size={32} />
+            </div>
+            <p className="text-base font-bold text-white">
+              Kamera Başlatılamadı
             </p>
-            <p className="text-xs text-slate-500 max-w-sm">
-              Fotoğraf çekebilmek için tarayıcınızın adres çubuğundan kamera iznini onaylayınız.
+            <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/20 p-3 rounded-xl leading-relaxed">
+              {errorMessage || 'Fotoğraf çekebilmek için tarayıcınızdan kamera iznini onaylayınız.'}
             </p>
             <button
               onClick={() => startCamera(cameraFacing)}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold transition"
+              className="px-6 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition shadow-lg shadow-rose-600/30"
             >
-              Tekrar Dene
+              Kamerayı Tekrar Başlat
             </button>
           </div>
         ) : mode === 'solo' || !isDuoConnected ? (
