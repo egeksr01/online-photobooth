@@ -39,6 +39,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
 }: CameraViewProps) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -193,19 +194,62 @@ export const CameraView: React.FC<CameraViewProps> = ({
     };
   }, [localStream, hasCameraPermission, mode, isDuoConnected]);
 
-  // Sync remote video stream
+  // Sync remote video AND dedicated audio stream
   useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) {
-      const v = remoteVideoRef.current;
-      v.srcObject = remoteStream;
-      v.playsInline = true;
-      v.setAttribute('playsinline', 'true');
-      v.setAttribute('webkit-playsinline', 'true');
-      v.onloadedmetadata = () => {
-        v.play().catch((e) => console.log('Remote play error:', e));
-      };
+    if (remoteStream) {
+      if (remoteVideoRef.current) {
+        const v = remoteVideoRef.current;
+        v.srcObject = remoteStream;
+        v.playsInline = true;
+        v.setAttribute('playsinline', 'true');
+        v.setAttribute('webkit-playsinline', 'true');
+        v.onloadedmetadata = () => {
+          v.play().catch((e) => console.log('Remote video play error:', e));
+        };
+      }
+      if (remoteAudioRef.current) {
+        const a = remoteAudioRef.current;
+        a.srcObject = remoteStream;
+        a.muted = false;
+        a.volume = 1.0;
+        a.play().catch((err) => {
+          console.log('Remote audio play waiting for user gesture:', err);
+        });
+      }
     }
   }, [remoteStream]);
+
+  // Ensure microphone audio is attached to localStream in Duo mode
+  useEffect(() => {
+    if (mode === 'duo' && localStream) {
+      const hasAudio = localStream.getAudioTracks().length > 0;
+      if (!hasAudio) {
+        navigator.mediaDevices
+          .getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          })
+          .then((audioStream) => {
+            const audioTrack = audioStream.getAudioTracks()[0];
+            if (audioTrack && streamRef.current) {
+              streamRef.current.addTrack(audioTrack);
+              const updated = new MediaStream(streamRef.current.getTracks());
+              setLocalStream(updated);
+              if (onLocalStreamChange) {
+                onLocalStreamChange(updated);
+              }
+              setIsMicMuted(false);
+            }
+          })
+          .catch((err) => {
+            console.warn('Microphone error in Duo mode:', err);
+          });
+      }
+    }
+  }, [mode, localStream, onLocalStreamChange]);
 
   // Flip camera (selfie / back)
   const toggleCameraFacing = () => {
@@ -215,12 +259,29 @@ export const CameraView: React.FC<CameraViewProps> = ({
   };
 
   // Toggle microphone
-  const toggleMic = () => {
-    if (localStream) {
-      const audioTrack = localStream.getAudioTracks()[0];
-      if (audioTrack) {
-        audioTrack.enabled = !audioTrack.enabled;
-        setIsMicMuted(!audioTrack.enabled);
+  const toggleMic = async () => {
+    if (!localStream) return;
+    const existingAudio = localStream.getAudioTracks()[0];
+    if (existingAudio) {
+      existingAudio.enabled = !existingAudio.enabled;
+      setIsMicMuted(!existingAudio.enabled);
+    } else {
+      try {
+        const audioStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+        });
+        const audioTrack = audioStream.getAudioTracks()[0];
+        if (audioTrack && streamRef.current) {
+          streamRef.current.addTrack(audioTrack);
+          const updated = new MediaStream(streamRef.current.getTracks());
+          setLocalStream(updated);
+          if (onLocalStreamChange) {
+            onLocalStreamChange(updated);
+          }
+          setIsMicMuted(false);
+        }
+      } catch (err) {
+        alert('Mikrofon erişimine izin verilmedi.');
       }
     }
   };
@@ -513,14 +574,20 @@ export const CameraView: React.FC<CameraViewProps> = ({
         </div>
       </div>
 
+      {/* Dedicated Remote Audio Element for Clear Voice Transmission */}
+      <audio ref={remoteAudioRef} autoPlay playsInline controls={false} className="hidden" />
+
       {/* Main Viewfinder Screen */}
       <div
         onClick={() => {
           if (localVideoRef.current && localVideoRef.current.paused) {
             localVideoRef.current.play().catch(console.warn);
           }
+          if (remoteAudioRef.current && remoteAudioRef.current.paused) {
+            remoteAudioRef.current.play().catch(console.warn);
+          }
         }}
-        className="relative w-full aspect-[4/3] md:aspect-[16/10] bg-slate-950 rounded-3xl overflow-hidden border-2 border-slate-800 shadow-2xl flex items-center justify-center"
+        className="relative w-full aspect-[4/3] md:aspect-[16/10] bg-slate-950 rounded-3xl overflow-hidden border-2 border-slate-800 shadow-2xl flex items-center justify-center cursor-pointer"
       >
         {hasCameraPermission === false ? (
           <div className="text-center p-6 space-y-3 max-w-md">

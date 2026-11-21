@@ -14,6 +14,12 @@ export function useWebRTC(localStream: MediaStream | null) {
   const dataConnRef = useRef<DataConnection | null>(null);
   const mediaConnRef = useRef<MediaConnection | null>(null);
   const messageCallbackRef = useRef<((msg: WebRTCMessage) => void) | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(localStream);
+
+  // Keep localStreamRef in sync
+  useEffect(() => {
+    localStreamRef.current = localStream;
+  }, [localStream]);
 
   // Initialize Peer
   const initPeer = useCallback((customId?: string) => {
@@ -48,10 +54,11 @@ export function useWebRTC(localStream: MediaStream | null) {
       setupDataConnection(conn);
     });
 
-    // Handle incoming media call
+    // Handle incoming media call with latest stream (video + audio)
     peer.on('call', (call) => {
-      if (localStream) {
-        call.answer(localStream);
+      const streamToSend = localStreamRef.current;
+      if (streamToSend) {
+        call.answer(streamToSend);
       } else {
         call.answer();
       }
@@ -60,7 +67,7 @@ export function useWebRTC(localStream: MediaStream | null) {
 
     peerRef.current = peer;
     return id;
-  }, [localStream]);
+  }, []);
 
   // Setup data connection handlers
   const setupDataConnection = (conn: DataConnection) => {
@@ -135,14 +142,30 @@ export function useWebRTC(localStream: MediaStream | null) {
     messageCallbackRef.current = cb;
   }, []);
 
-  // Update media stream when localStream changes
+  // Update media stream when localStream changes (e.g. mic audio added)
   useEffect(() => {
-    if (localStream && mediaConnRef.current && peerRef.current && remotePeerId) {
-      // If we already had a call, replace tracks or re-call
-      const call = peerRef.current.call(remotePeerId, localStream);
-      setupMediaCall(call);
+    if (localStream && peerRef.current && remotePeerId) {
+      if (mediaConnRef.current && (mediaConnRef.current as unknown as { peerConnection?: RTCPeerConnection }).peerConnection) {
+        const pc = (mediaConnRef.current as unknown as { peerConnection: RTCPeerConnection }).peerConnection;
+        const senders = pc.getSenders();
+        localStream.getTracks().forEach((track) => {
+          const existingSender = senders.find((s) => s.track?.kind === track.kind);
+          if (existingSender) {
+            existingSender.replaceTrack(track).catch(console.warn);
+          } else {
+            try {
+              pc.addTrack(track, localStream);
+            } catch (e) {
+              console.warn('pc.addTrack error:', e);
+            }
+          }
+        });
+      } else if (!mediaConnRef.current && isConnected) {
+        const call = peerRef.current.call(remotePeerId, localStream);
+        setupMediaCall(call);
+      }
     }
-  }, [localStream, remotePeerId]);
+  }, [localStream, remotePeerId, isConnected]);
 
   // Clean up
   useEffect(() => {
