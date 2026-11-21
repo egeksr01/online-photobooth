@@ -5,7 +5,6 @@ import {
   ZapOff,
   Users,
   User,
-  FlipHorizontal,
   Mic,
   MicOff,
   Sparkles,
@@ -43,7 +42,6 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isMicMuted, setIsMicMuted] = useState<boolean>(false);
@@ -57,8 +55,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const [capturedPhotos, setCapturedPhotos] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<string>('Hazır');
 
-  // Start Camera with progressive mobile fallbacks
-  const startCamera = useCallback(async (facing: 'user' | 'environment') => {
+  // Start Front Camera directly
+  const startCamera = useCallback(async () => {
     // 1. Insecure HTTP check on mobile
     if (typeof window !== 'undefined' && (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)) {
       setHasCameraPermission(false);
@@ -77,22 +75,22 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
       let stream: MediaStream | null = null;
 
-      // Tier 1: Front/Back facingMode with ideal 720p constraints
+      // Tier 1: Front camera (user) with ideal 720p constraints
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: facing,
+            facingMode: 'user',
             width: { ideal: 1280 },
             height: { ideal: 720 },
           },
           audio: false,
         });
       } catch (e1) {
-        console.warn('Tier 1 camera constraints failed, trying Tier 2:', e1);
+        console.warn('Tier 1 front camera failed, trying Tier 2:', e1);
         try {
-          // Tier 2: Plain facingMode string
+          // Tier 2: Plain facingMode 'user'
           stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: facing },
+            video: { facingMode: 'user' },
             audio: false,
           });
         } catch (e2) {
@@ -161,13 +159,13 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
   // Initial camera startup
   useEffect(() => {
-    startCamera(cameraFacing);
+    startCamera();
     return () => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
       }
     };
-  }, []);
+  }, [startCamera]);
 
   // Dedicated effect to bind localStream to video element whenever DOM mounts or stream changes
   useEffect(() => {
@@ -251,13 +249,6 @@ export const CameraView: React.FC<CameraViewProps> = ({
     }
   }, [mode, localStream, onLocalStreamChange]);
 
-  // Flip camera (selfie / back)
-  const toggleCameraFacing = () => {
-    const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
-    setCameraFacing(nextFacing);
-    startCamera(nextFacing);
-  };
-
   // Toggle microphone
   const toggleMic = async () => {
     if (!localStream) return;
@@ -301,11 +292,9 @@ export const CameraView: React.FC<CameraViewProps> = ({
       // Solo Mode: Single centered/mirrored shot
       if (localVideo) {
         ctx.save();
-        if (cameraFacing === 'user') {
-          // Mirror horizontally for natural selfie view
-          ctx.translate(canvas.width, 0);
-          ctx.scale(-1, 1);
-        }
+        // Mirror horizontally for natural front selfie view
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
 
         // Draw cover
         const vRatio = localVideo.videoWidth / localVideo.videoHeight;
@@ -547,16 +536,6 @@ export const CameraView: React.FC<CameraViewProps> = ({
             <span className="text-[11px] hidden sm:inline">Flaş</span>
           </button>
 
-          {/* Flip Camera */}
-          <button
-            onClick={toggleCameraFacing}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white hover:border-slate-700 transition"
-            title="Kamerayı Çevir (Ön / Arka)"
-          >
-            <FlipHorizontal size={14} />
-            <span className="text-[11px]">{cameraFacing === 'user' ? 'Ön' : 'Arka'}</span>
-          </button>
-
           {/* Mic Toggle (Duo Mode) */}
           {mode === 'duo' && (
             <button
@@ -601,7 +580,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
               {errorMessage || 'Fotoğraf çekebilmek için tarayıcınızdan kamera iznini onaylayınız.'}
             </p>
             <button
-              onClick={() => startCamera(cameraFacing)}
+              onClick={() => startCamera()}
               className="px-6 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition shadow-lg shadow-rose-600/30"
             >
               Kamerayı Tekrar Başlat
@@ -616,7 +595,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
               playsInline
               muted
               style={{
-                transform: cameraFacing === 'user' ? 'scaleX(-1)' : 'none',
+                transform: 'scaleX(-1)',
               }}
               className="w-full h-full object-cover"
             />
