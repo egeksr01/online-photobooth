@@ -29,6 +29,7 @@ export type WebRTCMessage =
   | { type: 'START_CAPTURE' }
   | { type: 'COUNTDOWN_TICK'; count: number; shotIndex: number }
   | { type: 'FLASH_TRIGGER' }
+  | { type: 'SHOT_TAKEN'; photo: string; shotIndex: number }
   | { type: 'PHOTOS_SYNC'; photos: string[] }
   | { type: 'CANCEL_CAPTURE' }
   | { type: 'CHAT_MESSAGE'; text: string; sender: string };

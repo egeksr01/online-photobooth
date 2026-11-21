@@ -29,6 +29,7 @@ export function useWebRTC(localStream: MediaStream | null) {
 
     const id = customId || `booth-${Math.random().toString(36).substring(2, 8)}`;
     setStatusText('Bağlantı kuruluyor...');
+    setIsHost(true);
 
     const peer = new Peer(id, {
       config: {

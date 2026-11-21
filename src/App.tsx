@@ -13,12 +13,14 @@ export function App() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [externalCaptureTrigger, setExternalCaptureTrigger] = useState<number>(0);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [incomingShot, setIncomingShot] = useState<{ photo: string; shotIndex: number } | null>(null);
 
   // WebRTC hook
   const {
     peerId,
     remotePeerId,
     isConnected,
+    isHost,
     remoteStream,
     statusText,
     initPeer,
@@ -33,8 +35,10 @@ export function App() {
       if (msg.type === 'START_CAPTURE') {
         // Trigger synchronized capture sequence
         setExternalCaptureTrigger(Date.now());
+      } else if (msg.type === 'SHOT_TAKEN') {
+        setIncomingShot({ photo: msg.photo, shotIndex: msg.shotIndex });
       } else if (msg.type === 'PHOTOS_SYNC') {
-        // Peer captured the photos and broadcasted them
+        // Master captured the photos and broadcasted them
         setPhotos(msg.photos);
         setScreen('customizer');
       }
@@ -161,11 +165,14 @@ export function App() {
               if (!peerId) handleCreateRoom();
             }}
             isDuoConnected={isConnected}
+            isHost={isHost}
             remoteStream={remoteStream}
             onPhotosComplete={handlePhotosComplete}
             onTriggerCaptureBroadcast={handleTriggerCaptureBroadcast}
             externalCaptureTrigger={externalCaptureTrigger}
             onLocalStreamChange={setLocalStream}
+            onSendMessage={sendMessage}
+            incomingShot={incomingShot}
           />
         ) : (
           <PhotoStripCustomizer photos={photos} onRetake={handleRetake} />
