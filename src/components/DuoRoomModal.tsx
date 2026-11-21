@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Users, Copy, Check, Link2, X, PhoneCall, Sparkles } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Users, Copy, Check, Link2, X, PhoneCall, Sparkles, QrCode } from 'lucide-react';
+import QRCode from 'qrcode';
 
 interface DuoRoomModalProps {
   isOpen: boolean;
@@ -24,10 +25,26 @@ export const DuoRoomModal: React.FC<DuoRoomModalProps> = ({
 }) => {
   const [inputRoomId, setInputRoomId] = useState('');
   const [copied, setCopied] = useState(false);
-
-  if (!isOpen) return null;
+  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
 
   const roomLink = typeof window !== 'undefined' && peerId ? `${window.location.origin}?room=${peerId}` : '';
+
+  useEffect(() => {
+    if (roomLink) {
+      QRCode.toDataURL(roomLink, {
+        width: 300,
+        margin: 1.5,
+        color: {
+          dark: '#0f172a',
+          light: '#ffffff',
+        },
+      })
+        .then((url) => setQrCodeUrl(url))
+        .catch((err) => console.error('QR code generation failed:', err));
+    }
+  }, [roomLink]);
+
+  if (!isOpen) return null;
 
   const handleCopyLink = () => {
     if (!roomLink) return;
@@ -44,8 +61,8 @@ export const DuoRoomModal: React.FC<DuoRoomModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md">
+      <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl text-slate-100 max-h-[92vh] overflow-y-auto">
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -118,10 +135,34 @@ export const DuoRoomModal: React.FC<DuoRoomModalProps> = ({
           <div className="space-y-6">
             {/* If host has an ID created */}
             {peerId ? (
-              <div className="space-y-3 p-4 rounded-2xl bg-slate-950/90 border border-rose-500/30">
-                <div className="text-xs font-semibold text-rose-400 uppercase tracking-wider">
-                  Oda Kodun & Davet Linkin
+              <div className="space-y-3.5 p-4 rounded-2xl bg-slate-950/90 border border-rose-500/30">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-rose-400 uppercase tracking-wider">
+                    Oda Kodun & Davet Linkin
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">
+                    Oda Hazır
+                  </span>
                 </div>
+
+                {/* QR Code Direct Join Card */}
+                {qrCodeUrl && (
+                  <div className="flex flex-col items-center justify-center p-3.5 bg-white rounded-2xl shadow-lg border border-slate-200">
+                    <img
+                      src={qrCodeUrl}
+                      alt="Oda QR Kodu"
+                      className="w-40 h-40 object-contain rounded-xl"
+                    />
+                    <span className="text-xs font-bold text-slate-800 mt-2 flex items-center gap-1.5">
+                      <QrCode size={15} className="text-rose-600" />
+                      Telefonla Tara ve Direkt Katıl
+                    </span>
+                    <span className="text-[11px] text-slate-500 text-center mt-0.5">
+                      Arkadaşın kamerasını tuttuğunda anında kabine bağlanır.
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between bg-slate-900 px-3 py-2.5 rounded-xl border border-slate-800">
                   <span className="font-mono text-sm font-bold text-white tracking-widest">
                     {peerId}
@@ -142,9 +183,6 @@ export const DuoRoomModal: React.FC<DuoRoomModalProps> = ({
                   <Link2 size={16} />
                   Tam Davet Linkini Kopyala
                 </button>
-                <p className="text-[11px] text-slate-500 text-center">
-                  Bu linki arkadaşına gönder, tıkladığında otomatik olarak bu kabine bağlanır.
-                </p>
               </div>
             ) : (
               <div>

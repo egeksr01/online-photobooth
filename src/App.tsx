@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Camera, Users, Heart, Film } from 'lucide-react';
+import { Camera, Users, Film } from 'lucide-react';
 import { CameraView } from './components/CameraView';
 import { PhotoStripCustomizer } from './components/PhotoStripCustomizer';
 import { DuoRoomModal } from './components/DuoRoomModal';
@@ -183,17 +183,6 @@ export function App() {
         onCreateRoom={handleCreateRoom}
         onJoinRoom={handleJoinRoom}
       />
-
-      {/* Footer */}
-      <footer className="border-t border-slate-900 py-4 px-4 text-center text-xs text-slate-500">
-        <p className="flex items-center justify-center gap-1.5">
-          <span>Online Photobooth • Vercel Ready</span>
-          <span>•</span>
-          <span className="flex items-center gap-1">
-            Made with <Heart size={12} className="text-rose-500 fill-rose-500" /> for couples & besties
-          </span>
-        </p>
-      </footer>
     </div>
   );
 }
