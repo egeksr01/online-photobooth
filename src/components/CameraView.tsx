@@ -76,11 +76,11 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
       let stream: MediaStream | null = null;
 
-      // Tier 1: Mobile-friendly 720p constraints
+      // Tier 1: Front/Back facingMode with ideal 720p constraints
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { ideal: facing },
+            facingMode: facing,
             width: { ideal: 1280 },
             height: { ideal: 720 },
           },
@@ -89,7 +89,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
       } catch (e1) {
         console.warn('Tier 1 camera constraints failed, trying Tier 2:', e1);
         try {
-          // Tier 2: Simple facingMode
+          // Tier 2: Plain facingMode string
           stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: facing },
             audio: false,
@@ -167,6 +167,31 @@ export const CameraView: React.FC<CameraViewProps> = ({
       }
     };
   }, []);
+
+  // Dedicated effect to bind localStream to video element whenever DOM mounts or stream changes
+  useEffect(() => {
+    const video = localVideoRef.current;
+    if (!video || !localStream) return;
+
+    video.srcObject = localStream;
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', 'true');
+    video.setAttribute('webkit-playsinline', 'true');
+
+    const handleLoadedMetadata = () => {
+      video.play().catch((playErr) => console.log('Video play deferred:', playErr));
+    };
+
+    video.addEventListener('loadedmetadata', handleLoadedMetadata);
+    if (video.readyState >= 1) {
+      video.play().catch((playErr) => console.log('Video play deferred:', playErr));
+    }
+
+    return () => {
+      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+    };
+  }, [localStream, hasCameraPermission, mode, isDuoConnected]);
 
   // Sync remote video stream
   useEffect(() => {
@@ -486,16 +511,24 @@ export const CameraView: React.FC<CameraViewProps> = ({
           {/* Flip Camera */}
           <button
             onClick={toggleCameraFacing}
-            className="p-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 transition"
-            title="Kamerayı Çevir"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white hover:border-slate-700 transition"
+            title="Kamerayı Çevir (Ön / Arka)"
           >
-            <FlipHorizontal size={16} />
+            <FlipHorizontal size={15} />
+            <span>{cameraFacing === 'user' ? 'Ön Kamera' : 'Arka Kamera'}</span>
           </button>
         </div>
       </div>
 
       {/* Main Viewfinder Screen */}
-      <div className="relative w-full aspect-[4/3] md:aspect-[16/10] bg-slate-950 rounded-3xl overflow-hidden border-2 border-slate-800 shadow-2xl flex items-center justify-center">
+      <div
+        onClick={() => {
+          if (localVideoRef.current && localVideoRef.current.paused) {
+            localVideoRef.current.play().catch(console.warn);
+          }
+        }}
+        className="relative w-full aspect-[4/3] md:aspect-[16/10] bg-slate-950 rounded-3xl overflow-hidden border-2 border-slate-800 shadow-2xl flex items-center justify-center"
+      >
         {hasCameraPermission === false ? (
           <div className="text-center p-6 space-y-3 max-w-md">
             <div className="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
@@ -522,9 +555,10 @@ export const CameraView: React.FC<CameraViewProps> = ({
               autoPlay
               playsInline
               muted
-              className={`w-full h-full object-cover ${
-                cameraFacing === 'user' ? 'scale-x-[-1]' : ''
-              }`}
+              style={{
+                transform: cameraFacing === 'user' ? 'scaleX(-1)' : 'none',
+              }}
+              className="w-full h-full object-cover"
             />
             {/* Solo Aesthetic Corner Viewfinder brackets */}
             <div className="absolute inset-6 pointer-events-none border border-white/20 rounded-2xl">
@@ -557,7 +591,10 @@ export const CameraView: React.FC<CameraViewProps> = ({
                 autoPlay
                 playsInline
                 muted
-                className="w-full h-full object-cover scale-x-[-1]"
+                style={{
+                  transform: 'scaleX(-1)',
+                }}
+                className="w-full h-full object-cover"
               />
               <div className="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-300 border border-white/10">
                 Sen
@@ -570,7 +607,10 @@ export const CameraView: React.FC<CameraViewProps> = ({
                 ref={remoteVideoRef}
                 autoPlay
                 playsInline
-                className="w-full h-full object-cover scale-x-[-1]"
+                style={{
+                  transform: 'scaleX(-1)',
+                }}
+                className="w-full h-full object-cover"
               />
               <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-pink-300 border border-white/10">
                 Arkadaşın
