@@ -420,8 +420,8 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                   className={`relative flex ${currentTheme.bg} rounded-xl border ${currentTheme.border} shadow-2xl transition-all duration-300 overflow-hidden py-4 px-1.5`}
                 >
                   {/* Left Sprocket Holes Column */}
-                  <div className="flex flex-col justify-between py-1 px-1 shrink-0 gap-3">
-                    {Array.from({ length: 18 }).map((_, i) => (
+                  <div className="flex flex-col justify-between py-2 px-1 shrink-0 gap-4">
+                    {Array.from({ length: 12 }).map((_, i) => (
                       <div
                         key={`left-${i}`}
                         className={`w-2.5 h-4 rounded-[3px] border ${
@@ -482,8 +482,8 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                   </div>
 
                   {/* Right Sprocket Holes Column */}
-                  <div className="flex flex-col justify-between py-1 px-1 shrink-0 gap-3">
-                    {Array.from({ length: 18 }).map((_, i) => (
+                  <div className="flex flex-col justify-between py-2 px-1 shrink-0 gap-4">
+                    {Array.from({ length: 12 }).map((_, i) => (
                       <div
                         key={`right-${i}`}
                         className={`w-2.5 h-4 rounded-[3px] border ${

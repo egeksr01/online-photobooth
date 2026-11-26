@@ -111,7 +111,7 @@ export async function generatePhotoboothCanvas(
     const topMargin = 48;
     const bottomMargin = 48;
     const usableHeight = totalHeight - topMargin - bottomMargin;
-    const numSprockets = Math.floor(usableHeight / 92);
+    const numSprockets = Math.floor(usableHeight / 118);
     const sprocketStep = (usableHeight - sprocketHeight) / Math.max(1, numSprockets - 1);
 
     const holeFill = isLightBg ? 'rgba(24, 24, 27, 0.22)' : '#050507';
