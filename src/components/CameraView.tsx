@@ -362,6 +362,22 @@ export const CameraView: React.FC<CameraViewProps> = ({
           performance.now()
         );
       }
+
+      // Draw hand heart on captured photo too
+      if (activeEffectRef.current === 'hearteyes' && lastHandsRef.current) {
+        drawHandHeart(
+          ctx,
+          lastHandsRef.current,
+          localVideo.videoWidth,
+          localVideo.videoHeight,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+          true,
+          performance.now()
+        );
+      }
     }
   } else {
     // Duo Mode: Split side-by-side composite
