@@ -347,6 +347,12 @@ export const CameraView: React.FC<CameraViewProps> = ({
       ctx.drawImage(localVideo, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
+      ctx.save();
+      ctx.fillStyle = 'red';
+      ctx.font = 'bold 40px sans-serif';
+      ctx.fillText('CAPTURE_TEST', 50, 80);
+      ctx.restore();
+
       if (activeEffectRef.current !== 'none' && localLandmarksRef.current.length > 0) {
         drawFaceEffects(
           ctx,
