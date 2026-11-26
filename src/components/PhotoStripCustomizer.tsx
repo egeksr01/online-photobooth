@@ -413,30 +413,40 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                 ))}
               </div>
             ) : config.layout === 'film' ? (
-              /* Classic Film Strip Preview */
-              <div className="relative w-full max-w-[340px]">
+              /* Classic 35mm Side-Perforated Film Strip Preview */
+              <div className="relative w-full max-w-[360px]">
                 {/* Film strip container */}
-                <div className={`relative ${currentTheme.bg} rounded-2xl border ${currentTheme.border} shadow-2xl transition-all duration-300 overflow-hidden`}>
-                  {/* Film sprocket holes - top */}
-                  <div className="flex justify-between px-2 py-2">
-                    {Array.from({ length: 8 }).map((_, i) => (
-                      <div key={`top-${i}`} className="w-3 h-4 rounded-sm bg-black/60 border border-white/10" />
+                <div
+                  className={`relative flex ${currentTheme.bg} rounded-xl border ${currentTheme.border} shadow-2xl transition-all duration-300 overflow-hidden py-4 px-1.5`}
+                >
+                  {/* Left Sprocket Holes Column */}
+                  <div className="flex flex-col justify-between py-1 px-1 shrink-0 gap-3">
+                    {Array.from({ length: 18 }).map((_, i) => (
+                      <div
+                        key={`left-${i}`}
+                        className={`w-2.5 h-4 rounded-[3px] border ${
+                          config.frameColor === 'white' || config.frameColor === 'cream' || config.frameColor === 'pink'
+                            ? 'bg-zinc-900/20 border-black/15'
+                            : 'bg-slate-950/95 border-white/20'
+                        }`}
+                      />
                     ))}
                   </div>
 
-                  <div className="px-5 py-1">
+                  {/* Center Film Content */}
+                  <div className="flex-1 px-2.5">
                     {/* Header text */}
                     {config.headerText && (
-                      <div className={`text-center font-bold tracking-[0.25em] text-sm mb-3 ${currentTheme.text}`}>
+                      <div className={`text-center font-bold tracking-[0.25em] text-xs mb-3 ${currentTheme.text}`}>
                         {config.headerText.toUpperCase()}
                       </div>
                     )}
 
                     {/* 4 Photos Vertical */}
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       {photos.slice(0, 4).map((photo, index) => (
                         <div key={index} className="relative">
-                          <div className="relative w-full aspect-[4/3] rounded-sm overflow-hidden bg-black/10 border-2 border-black/30 shadow-inner">
+                          <div className="relative w-full aspect-[4/3] rounded-[3px] overflow-hidden bg-black/20 border border-black/40 shadow-inner">
                             <img
                               src={photo}
                               alt={`Pose ${index + 1}`}
@@ -444,36 +454,44 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                               style={{ filter: FILTER_CSS_MAP[config.filter] }}
                             />
                           </div>
-                          {/* Frame number */}
-                          <div className={`absolute -right-1 top-0 text-[8px] font-mono ${currentTheme.subtext}`}>
-                            {index + 1}A
+                          {/* Kodak-style Frame number */}
+                          <div className={`flex justify-between items-center mt-0.5 px-0.5 text-[8px] font-mono ${currentTheme.subtext}`}>
+                            <span>KODAK 400</span>
+                            <span>{index + 1}A</span>
                           </div>
                         </div>
                       ))}
                     </div>
 
                     {/* Footer text */}
-                    <div className="mt-3 text-center space-y-1 pb-1">
+                    <div className="mt-4 text-center space-y-1 pb-1">
                       {config.footerText && (
                         <p className={`font-serif italic text-base font-semibold ${currentTheme.text}`}>
                           {config.footerText}
                         </p>
                       )}
                       {config.showDate && (
-                        <p className={`font-mono text-[11px] tracking-widest ${currentTheme.subtext}`}>
+                        <p className={`font-mono text-[10px] tracking-widest ${currentTheme.subtext}`}>
                           ★ {new Date().toLocaleDateString('tr-TR')} • {new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ★
                         </p>
                       )}
-                      <p className={`text-[9px] font-bold tracking-widest pt-1 ${currentTheme.subtext}`}>
+                      <p className={`text-[8px] font-bold tracking-widest pt-1 ${currentTheme.subtext}`}>
                         SNAP TOGETHER PHOTOBOOTH
                       </p>
                     </div>
                   </div>
 
-                  {/* Film sprocket holes - bottom */}
-                  <div className="flex justify-between px-2 py-2">
-                    {Array.from({ length: 8 }).map((_, i) => (
-                      <div key={`bot-${i}`} className="w-3 h-4 rounded-sm bg-black/60 border border-white/10" />
+                  {/* Right Sprocket Holes Column */}
+                  <div className="flex flex-col justify-between py-1 px-1 shrink-0 gap-3">
+                    {Array.from({ length: 18 }).map((_, i) => (
+                      <div
+                        key={`right-${i}`}
+                        className={`w-2.5 h-4 rounded-[3px] border ${
+                          config.frameColor === 'white' || config.frameColor === 'cream' || config.frameColor === 'pink'
+                            ? 'bg-zinc-900/20 border-black/15'
+                            : 'bg-slate-950/95 border-white/20'
+                        }`}
+                      />
                     ))}
                   </div>
                 </div>

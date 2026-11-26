@@ -8,13 +8,14 @@ export interface FaceLandmark {
 
 export const FACE_EFFECTS: FaceEffectOption[] = [
   { id: 'none', label: 'Yok', emoji: '🚫' },
+  { id: 'dog', label: 'Köpek', emoji: '🐶' },
+  { id: 'rainbow', label: 'Gökkuşağı', emoji: '🌈' },
+  { id: 'butterfly', label: 'Kelebek', emoji: '🦋' },
   { id: 'cat', label: 'Kedi', emoji: '🐱' },
-  { id: 'bunny', label: 'Tavşan', emoji: '🐰' },
+  { id: 'hearteyes', label: 'Aşk', emoji: '😍' },
   { id: 'glasses', label: 'Gözlük', emoji: '🕶️' },
   { id: 'crown', label: 'Taç', emoji: '👑' },
-  { id: 'hearts', label: 'Kalp', emoji: '💕' },
   { id: 'devil', label: 'Şeytan', emoji: '😈' },
-  { id: 'blush', label: 'Allık', emoji: '🌸' },
 ];
 
 /**
@@ -23,7 +24,7 @@ export const FACE_EFFECTS: FaceEffectOption[] = [
 export function smoothLandmarks(
   prev: FaceLandmark[][] | null,
   next: FaceLandmark[][],
-  alpha = 0.45
+  alpha = 0.5
 ): FaceLandmark[][] {
   if (!prev || prev.length !== next.length) {
     return next.map((face) => face.map((pt) => ({ ...pt })));
@@ -132,7 +133,6 @@ export function drawFaceEffects(
     // Key facial anchor points
     const eyeA = midpoint(map(33), map(133));
     const eyeB = midpoint(map(362), map(263));
-    // Ensure leftEye is always the visually-left eye on canvas
     const leftEye = eyeA.x <= eyeB.x ? eyeA : eyeB;
     const rightEye = eyeA.x <= eyeB.x ? eyeB : eyeA;
 
@@ -146,115 +146,399 @@ export function drawFaceEffects(
     const faceLeft = map(234);
     const faceRight = map(454);
 
+    const upperInnerLip = map(13);
+    const lowerInnerLip = map(14);
+    const mouthCenter = midpoint(upperInnerLip, lowerInnerLip);
+
     const faceWidth = dist(faceLeft, faceRight);
     const faceHeight = dist(forehead, chin);
     const foreheadDist = dist(forehead, eyeCenter);
+    const mouthOpenRatio = dist(upperInnerLip, lowerInnerLip) / Math.max(1, faceHeight);
 
-    // Cheek anchors (visually left & right)
     const cheekA = map(117);
     const cheekB = map(346);
     const leftCheek = cheekA.x <= cheekB.x ? cheekA : cheekB;
     const rightCheek = cheekA.x <= cheekB.x ? cheekB : cheekA;
 
-    // Head-local coordinate space centered at eyeCenter, rotated with head tilt
-    if (effectId === 'glasses') {
-      drawSunglasses(ctx, eyeCenter, eyeDist, angle);
+    if (effectId === 'dog') {
+      drawDogEffect(
+        ctx,
+        eyeCenter,
+        noseTip,
+        mouthCenter,
+        leftCheek,
+        rightCheek,
+        eyeDist,
+        foreheadDist,
+        mouthOpenRatio,
+        angle,
+        timeMs
+      );
+    } else if (effectId === 'rainbow') {
+      drawRainbowEffect(
+        ctx,
+        leftEye,
+        rightEye,
+        leftCheek,
+        rightCheek,
+        mouthCenter,
+        eyeDist,
+        faceHeight,
+        mouthOpenRatio,
+        angle,
+        timeMs
+      );
+    } else if (effectId === 'butterfly') {
+      drawButterflyEffect(ctx, eyeCenter, leftCheek, rightCheek, eyeDist, foreheadDist, angle, timeMs);
     } else if (effectId === 'cat') {
-      drawCatEffect(ctx, eyeCenter, noseTip, leftCheek, rightCheek, eyeDist, foreheadDist, faceWidth, angle);
-    } else if (effectId === 'bunny') {
-      drawBunnyEffect(ctx, eyeCenter, noseTip, leftCheek, rightCheek, eyeDist, foreheadDist, angle);
+      drawCatEffect(
+        ctx,
+        eyeCenter,
+        leftEye,
+        rightEye,
+        noseTip,
+        leftCheek,
+        rightCheek,
+        eyeDist,
+        foreheadDist,
+        faceWidth,
+        angle
+      );
+    } else if (effectId === 'hearteyes') {
+      drawHeartEyesEffect(
+        ctx,
+        eyeCenter,
+        leftEye,
+        rightEye,
+        leftCheek,
+        rightCheek,
+        eyeDist,
+        foreheadDist,
+        angle,
+        timeMs
+      );
+    } else if (effectId === 'glasses') {
+      drawSunglasses(ctx, eyeCenter, eyeDist, angle);
     } else if (effectId === 'crown') {
-      drawCrownEffect(ctx, eyeCenter, eyeDist, foreheadDist, angle);
-    } else if (effectId === 'hearts') {
-      drawHeartsEffect(ctx, eyeCenter, leftCheek, rightCheek, eyeDist, foreheadDist, faceHeight, angle, timeMs);
+      drawCrownEffect(ctx, eyeCenter, eyeDist, foreheadDist, angle, timeMs);
     } else if (effectId === 'devil') {
-      drawDevilEffect(ctx, eyeCenter, leftCheek, rightCheek, eyeDist, foreheadDist, angle);
-    } else if (effectId === 'blush') {
-      drawBlushEffect(ctx, eyeCenter, leftCheek, rightCheek, eyeDist, angle, timeMs);
+      drawDevilEffect(ctx, eyeCenter, leftEye, rightEye, leftCheek, rightCheek, eyeDist, foreheadDist, angle, timeMs);
     }
   }
 
   ctx.restore();
 }
 
-function drawSunglasses(
+/**
+ * Classic Snapchat Doggy Filter: Floppy 3D-shaded ears, glossy puppy nose,
+ * and an interactive pink panting tongue when the mouth opens!
+ */
+function drawDogEffect(
   ctx: CanvasRenderingContext2D,
   eyeCenter: { x: number; y: number },
+  noseTip: { x: number; y: number },
+  mouthCenter: { x: number; y: number },
+  leftCheek: { x: number; y: number },
+  rightCheek: { x: number; y: number },
   eyeDist: number,
-  angle: number
+  foreheadDist: number,
+  mouthOpenRatio: number,
+  angle: number,
+  timeMs: number
 ) {
+  // 1. Floppy 3D Puppy Ears
   ctx.save();
   ctx.translate(eyeCenter.x, eyeCenter.y);
   ctx.rotate(angle);
 
-  const lensW = eyeDist * 0.85;
-  const lensH = eyeDist * 0.54;
-  const bridgeW = eyeDist * 0.18;
-  const leftX = -bridgeW / 2 - lensW;
-  const rightX = bridgeW / 2;
-  const topY = -lensH * 0.45;
+  const earY = -foreheadDist * 0.82;
+  const earX = eyeDist * 0.92;
+  const earW = eyeDist * 0.68;
+  const earH = eyeDist * 1.15;
 
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-  ctx.shadowBlur = eyeDist * 0.12;
-  ctx.shadowOffsetY = eyeDist * 0.06;
+  [-1, 1].forEach((side) => {
+    const flop = Math.sin(timeMs * 0.004 + side) * 0.04;
+    ctx.save();
+    ctx.translate(side * earX, earY);
+    ctx.rotate(side * 0.42 + flop);
 
-  // Frame temples (arms)
-  ctx.strokeStyle = '#111827';
-  ctx.lineWidth = Math.max(3, eyeDist * 0.07);
-  ctx.beginPath();
-  ctx.moveTo(leftX, topY + lensH * 0.2);
-  ctx.lineTo(leftX - eyeDist * 0.28, topY + lensH * 0.1);
-  ctx.moveTo(rightX + lensW, topY + lensH * 0.2);
-  ctx.lineTo(rightX + lensW + eyeDist * 0.28, topY + lensH * 0.1);
-  ctx.stroke();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+    ctx.shadowBlur = eyeDist * 0.14;
 
-  // Bridge
-  ctx.beginPath();
-  ctx.moveTo(-bridgeW / 2 - 2, topY + lensH * 0.22);
-  ctx.quadraticCurveTo(0, topY + lensH * 0.05, bridgeW / 2 + 2, topY + lensH * 0.22);
-  ctx.stroke();
-
-  // Draw both lenses
-  [leftX, rightX].forEach((lx) => {
-    const grad = ctx.createLinearGradient(lx, topY, lx + lensW, topY + lensH);
-    grad.addColorStop(0, '#1f2937');
-    grad.addColorStop(0.5, '#09090b');
-    grad.addColorStop(1, '#18181b');
+    const grad = ctx.createLinearGradient(0, 0, 0, earH);
+    grad.addColorStop(0, '#a16207');
+    grad.addColorStop(0.55, '#78350f');
+    grad.addColorStop(1, '#451a03');
 
     ctx.fillStyle = grad;
-    ctx.strokeStyle = '#e5e7eb';
-    ctx.lineWidth = Math.max(2, eyeDist * 0.045);
-
     ctx.beginPath();
-    ctx.roundRect(lx, topY, lensW, lensH, [
-      eyeDist * 0.1,
-      eyeDist * 0.1,
-      eyeDist * 0.24,
-      eyeDist * 0.24,
-    ]);
+    ctx.moveTo(0, -earH * 0.15);
+    ctx.bezierCurveTo(side * earW * 0.85, -earH * 0.1, side * earW * 0.9, earH * 0.95, 0, earH * 0.85);
+    ctx.bezierCurveTo(-side * earW * 0.55, earH * 0.75, -side * earW * 0.5, -earH * 0.1, 0, -earH * 0.15);
     ctx.fill();
-    ctx.stroke();
 
-    // Glossy reflection stripe
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    // Inner ear warm highlight
+    ctx.fillStyle = 'rgba(253, 186, 116, 0.28)';
     ctx.beginPath();
-    ctx.moveTo(lx + lensW * 0.15, topY);
-    ctx.lineTo(lx + lensW * 0.42, topY);
-    ctx.lineTo(lx + lensW * 0.18, topY + lensH);
-    ctx.lineTo(lx - lensW * 0.05, topY + lensH);
-    ctx.closePath();
+    ctx.ellipse(side * earW * 0.1, earH * 0.38, earW * 0.22, earH * 0.28, side * 0.15, 0, Math.PI * 2);
     ctx.fill();
+
     ctx.restore();
   });
+  ctx.restore();
+
+  // Soft warm glow on cheeks
+  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(251, 146, 60, 0.22)');
+
+  // 2. Interactive Panting Pink Tongue (appears when mouth opens)
+  if (mouthOpenRatio > 0.048) {
+    const openScale = Math.min(1.25, (mouthOpenRatio - 0.04) * 11);
+    const pant = Math.sin(timeMs * 0.015) * eyeDist * 0.04;
+    ctx.save();
+    ctx.translate(mouthCenter.x, mouthCenter.y);
+    ctx.rotate(angle);
+
+    const tw = eyeDist * 0.36;
+    const th = eyeDist * 0.56 * openScale + pant;
+
+    const tGrad = ctx.createLinearGradient(0, 0, 0, th);
+    tGrad.addColorStop(0, '#f43f5e');
+    tGrad.addColorStop(0.5, '#fb7185');
+    tGrad.addColorStop(1, '#fda4af');
+
+    ctx.fillStyle = tGrad;
+    ctx.shadowColor = 'rgba(0,0,0,0.25)';
+    ctx.shadowBlur = eyeDist * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(-tw / 2, 0);
+    ctx.lineTo(-tw / 2, th * 0.6);
+    ctx.quadraticCurveTo(0, th * 1.15, tw / 2, th * 0.6);
+    ctx.lineTo(tw / 2, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Center tongue crease
+    ctx.strokeStyle = 'rgba(190, 18, 60, 0.55)';
+    ctx.lineWidth = Math.max(1.5, eyeDist * 0.025);
+    ctx.beginPath();
+    ctx.moveTo(0, th * 0.08);
+    ctx.lineTo(0, th * 0.72);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // 3. Glossy 3D Puppy Nose
+  ctx.save();
+  ctx.translate(noseTip.x, noseTip.y);
+  ctx.rotate(angle);
+
+  const nw = eyeDist * 0.44;
+  const nh = eyeDist * 0.3;
+
+  const nGrad = ctx.createRadialGradient(-nw * 0.15, -nh * 0.2, nw * 0.05, 0, 0, nw * 0.7);
+  nGrad.addColorStop(0, '#57534e');
+  nGrad.addColorStop(0.45, '#292524');
+  nGrad.addColorStop(1, '#0c0a09');
+
+  ctx.fillStyle = nGrad;
+  ctx.shadowColor = 'rgba(0,0,0,0.4)';
+  ctx.shadowBlur = eyeDist * 0.08;
+  ctx.beginPath();
+  ctx.moveTo(-nw * 0.48, -nh * 0.25);
+  ctx.quadraticCurveTo(0, -nh * 0.65, nw * 0.48, -nh * 0.25);
+  ctx.bezierCurveTo(nw * 0.52, nh * 0.35, nw * 0.18, nh * 0.65, 0, nh * 0.65);
+  ctx.bezierCurveTo(-nw * 0.18, nh * 0.65, -nw * 0.52, nh * 0.35, -nw * 0.48, -nh * 0.25);
+  ctx.fill();
+
+  // Nose specular shine
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.beginPath();
+  ctx.ellipse(-nw * 0.16, -nh * 0.18, nw * 0.14, nh * 0.11, -0.3, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.restore();
 }
 
+/**
+ * Classic Snapchat Rainbow Puke + Rosy Cheeks & Star Sparkles!
+ */
+function drawRainbowEffect(
+  ctx: CanvasRenderingContext2D,
+  leftEye: { x: number; y: number },
+  rightEye: { x: number; y: number },
+  leftCheek: { x: number; y: number },
+  rightCheek: { x: number; y: number },
+  mouthCenter: { x: number; y: number },
+  eyeDist: number,
+  faceHeight: number,
+  mouthOpenRatio: number,
+  angle: number,
+  timeMs: number
+) {
+  // Rosy cheeks
+  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(244, 114, 182, 0.55)');
+
+  // Glowing star highlights near eyes
+  [leftEye, rightEye].forEach((eye, i) => {
+    const pulse = 0.8 + 0.25 * Math.sin(timeMs * 0.008 + i);
+    drawSparkle(ctx, eye.x + (i === 0 ? -eyeDist * 0.38 : eyeDist * 0.38), eye.y - eyeDist * 0.18, eyeDist * 0.18 * pulse, '#fef08a');
+  });
+
+  // Rainbow stream from mouth (always shows cute cloud/hint, full vibrant stream when mouth opens!)
+  const isOpen = mouthOpenRatio > 0.045;
+  const streamLen = isOpen ? faceHeight * 1.15 : faceHeight * 0.28;
+  const streamWidth = eyeDist * 0.58;
+  const colors = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
+  const bandW = streamWidth / colors.length;
+
+  ctx.save();
+  ctx.translate(mouthCenter.x, mouthCenter.y);
+  ctx.rotate(angle);
+
+  if (isOpen) {
+    colors.forEach((col, i) => {
+      const bx = -streamWidth / 2 + i * bandW;
+      const wave = Math.sin(timeMs * 0.01 + i * 0.6) * eyeDist * 0.03;
+      const grad = ctx.createLinearGradient(0, 0, 0, streamLen);
+      grad.addColorStop(0, col);
+      grad.addColorStop(0.85, col);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.quadraticCurveTo(bx + wave, streamLen * 0.5, bx + wave * 0.5, streamLen);
+      ctx.lineTo(bx + bandW + wave * 0.5, streamLen);
+      ctx.quadraticCurveTo(bx + bandW + wave, streamLen * 0.5, bx + bandW, 0);
+      ctx.closePath();
+      ctx.fill();
+    });
+  }
+
+  // Fluffy clouds at mouth corners
+  drawCloud(ctx, -streamWidth * 0.42, eyeDist * 0.04, eyeDist * 0.22);
+  drawCloud(ctx, streamWidth * 0.42, eyeDist * 0.04, eyeDist * 0.22);
+  if (isOpen) {
+    drawCloud(ctx, 0, eyeDist * 0.06, eyeDist * 0.24);
+  }
+
+  ctx.restore();
+}
+
+function drawCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
+  ctx.arc(cx - r * 0.48, cy + r * 0.12, r * 0.48, 0, Math.PI * 2);
+  ctx.arc(cx + r * 0.48, cy + r * 0.12, r * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * Snapchat Butterfly Halo & Golden Glow
+ */
+function drawButterflyEffect(
+  ctx: CanvasRenderingContext2D,
+  eyeCenter: { x: number; y: number },
+  leftCheek: { x: number; y: number },
+  rightCheek: { x: number; y: number },
+  eyeDist: number,
+  foreheadDist: number,
+  angle: number,
+  timeMs: number
+) {
+  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(251, 191, 36, 0.35)');
+
+  ctx.save();
+  ctx.translate(eyeCenter.x, eyeCenter.y);
+  ctx.rotate(angle);
+
+  const haloY = -foreheadDist * 1.1;
+  const butterflies = [
+    { x: -eyeDist * 0.95, y: haloY + eyeDist * 0.18, s: 0.32, rot: -0.35, c1: '#f472b6', c2: '#fde047', phase: 0 },
+    { x: -eyeDist * 0.48, y: haloY - eyeDist * 0.1, s: 0.38, rot: -0.15, c1: '#38bdf8', c2: '#c084fc', phase: 1.2 },
+    { x: 0, y: haloY - eyeDist * 0.22, s: 0.44, rot: 0, c1: '#fbbf24', c2: '#fb7185', phase: 2.4 },
+    { x: eyeDist * 0.48, y: haloY - eyeDist * 0.1, s: 0.38, rot: 0.15, c1: '#c084fc', c2: '#38bdf8', phase: 3.6 },
+    { x: eyeDist * 0.95, y: haloY + eyeDist * 0.18, s: 0.32, rot: 0.35, c1: '#fde047', c2: '#f472b6', phase: 4.8 },
+  ];
+
+  butterflies.forEach((b) => {
+    const flutter = 0.55 + 0.45 * Math.sin(timeMs * 0.012 + b.phase);
+    const bob = Math.sin(timeMs * 0.004 + b.phase) * eyeDist * 0.05;
+    drawButterfly(ctx, b.x, b.y + bob, eyeDist * b.s, b.rot, flutter, b.c1, b.c2);
+  });
+
+  // Golden fairy dust sparkles
+  for (let i = 0; i < 6; i++) {
+    const sx = (i - 2.5) * eyeDist * 0.42;
+    const sy = haloY + Math.sin(timeMs * 0.005 + i) * eyeDist * 0.25;
+    const sp = 0.6 + 0.4 * Math.cos(timeMs * 0.008 + i);
+    drawSparkle(ctx, sx, sy, eyeDist * 0.09 * sp, '#fef08a');
+  }
+
+  ctx.restore();
+}
+
+function drawButterfly(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  rot: number,
+  wingScaleX: number,
+  color1: string,
+  color2: string
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+
+  ctx.shadowColor = color1;
+  ctx.shadowBlur = size * 0.35;
+
+  [-1, 1].forEach((side) => {
+    ctx.save();
+    ctx.scale(side * wingScaleX, 1);
+
+    const grad = ctx.createRadialGradient(size * 0.25, -size * 0.15, 0, size * 0.25, 0, size * 0.7);
+    grad.addColorStop(0, color2);
+    grad.addColorStop(1, color1);
+    ctx.fillStyle = grad;
+
+    // Upper wing
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(size * 0.3, -size * 0.75, size * 0.95, -size * 0.55, size * 0.65, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lower wing
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(size * 0.65, size * 0.1, size * 0.55, size * 0.62, 0, size * 0.35);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  });
+
+  // Body
+  ctx.fillStyle = '#1e1b4b';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, size * 0.06, size * 0.24, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Glam Cat: 3D-shaded ears with tufts, winged eyeliner, pink nose & whiskers
+ */
 function drawCatEffect(
   ctx: CanvasRenderingContext2D,
   eyeCenter: { x: number; y: number },
+  leftEye: { x: number; y: number },
+  rightEye: { x: number; y: number },
   noseTip: { x: number; y: number },
   leftCheek: { x: number; y: number },
   rightCheek: { x: number; y: number },
@@ -270,22 +554,28 @@ function drawCatEffect(
 
   const earBaseY = -foreheadDist * 0.88;
   const earOffsetX = eyeDist * 0.72;
-  const earW = eyeDist * 0.65;
-  const earH = eyeDist * 0.78;
+  const earW = eyeDist * 0.66;
+  const earH = eyeDist * 0.82;
 
   [-1, 1].forEach((side) => {
     const cx = side * earOffsetX;
     ctx.save();
     ctx.translate(cx, earBaseY);
-    ctx.rotate(side * 0.22);
+    ctx.rotate(side * 0.24);
 
-    // Outer ear
-    ctx.fillStyle = '#1f2937';
-    ctx.strokeStyle = '#f43f5e';
+    ctx.shadowColor = 'rgba(244, 63, 94, 0.35)';
+    ctx.shadowBlur = eyeDist * 0.12;
+
+    const earGrad = ctx.createLinearGradient(0, -earH, 0, 0);
+    earGrad.addColorStop(0, '#374151');
+    earGrad.addColorStop(1, '#111827');
+
+    ctx.fillStyle = earGrad;
+    ctx.strokeStyle = '#fb7185';
     ctx.lineWidth = Math.max(2, eyeDist * 0.035);
     ctx.beginPath();
     ctx.moveTo(-earW / 2, 0);
-    ctx.quadraticCurveTo(0, -earH * 1.15, earW / 2, 0);
+    ctx.quadraticCurveTo(0, -earH * 1.18, earW / 2, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -294,7 +584,7 @@ function drawCatEffect(
     ctx.fillStyle = '#fda4af';
     ctx.beginPath();
     ctx.moveTo(-earW * 0.28, -earH * 0.08);
-    ctx.quadraticCurveTo(0, -earH * 0.78, earW * 0.28, -earH * 0.08);
+    ctx.quadraticCurveTo(0, -earH * 0.8, earW * 0.28, -earH * 0.08);
     ctx.closePath();
     ctx.fill();
 
@@ -302,33 +592,54 @@ function drawCatEffect(
   });
   ctx.restore();
 
-  // 2. Cute Pink Cat Nose
+  // 2. Winged Cat Eyeliner
+  [
+    { pt: leftEye, dir: -1 },
+    { pt: rightEye, dir: 1 },
+  ].forEach(({ pt, dir }) => {
+    ctx.save();
+    ctx.translate(pt.x, pt.y);
+    ctx.rotate(angle);
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, eyeDist * 0.04);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-dir * eyeDist * 0.14, -eyeDist * 0.06);
+    ctx.quadraticCurveTo(dir * eyeDist * 0.1, -eyeDist * 0.12, dir * eyeDist * 0.28, -eyeDist * 0.16);
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // 3. Cute 3D Pink Cat Nose
   ctx.save();
   ctx.translate(noseTip.x, noseTip.y);
   ctx.rotate(angle);
-  const nw = eyeDist * 0.26;
-  const nh = eyeDist * 0.18;
-  ctx.fillStyle = '#fb7185';
+  const nw = eyeDist * 0.28;
+  const nh = eyeDist * 0.19;
+  const nGrad = ctx.createRadialGradient(0, -nh * 0.1, 0, 0, 0, nw * 0.6);
+  nGrad.addColorStop(0, '#fda4af');
+  nGrad.addColorStop(1, '#e11d48');
+  ctx.fillStyle = nGrad;
   ctx.beginPath();
   ctx.moveTo(-nw / 2, -nh * 0.3);
   ctx.quadraticCurveTo(0, -nh * 0.6, nw / 2, -nh * 0.3);
-  ctx.quadraticCurveTo(0, nh * 0.9, -nw / 2, -nh * 0.3);
+  ctx.quadraticCurveTo(0, nh * 0.95, -nw / 2, -nh * 0.3);
   ctx.fill();
   ctx.restore();
 
-  // 3. Whiskers on cheeks
+  // 4. Whiskers
   [
     { pt: leftCheek, dir: -1 },
     { pt: rightCheek, dir: 1 },
   ].forEach(({ pt, dir }) => {
     ctx.save();
-    ctx.translate(pt.x, pt.y + eyeDist * 0.15);
+    ctx.translate(pt.x, pt.y + eyeDist * 0.14);
     ctx.rotate(angle);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-    ctx.lineWidth = Math.max(1.8, eyeDist * 0.03);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = Math.max(1.8, eyeDist * 0.028);
     ctx.lineCap = 'round';
-    const len = faceWidth * 0.26;
-    [-0.2, 0, 0.2].forEach((tilt, idx) => {
+    const len = faceWidth * 0.28;
+    [-0.22, 0, 0.22].forEach((tilt, idx) => {
       ctx.beginPath();
       ctx.moveTo(dir * eyeDist * 0.05, (idx - 1) * eyeDist * 0.09);
       ctx.lineTo(dir * (eyeDist * 0.05 + len), (idx - 1) * eyeDist * 0.09 + tilt * len * 0.6);
@@ -338,61 +649,113 @@ function drawCatEffect(
   });
 }
 
-function drawBunnyEffect(
+/**
+ * Heart Eyes + Floating Love Halo
+ */
+function drawHeartEyesEffect(
   ctx: CanvasRenderingContext2D,
   eyeCenter: { x: number; y: number },
-  noseTip: { x: number; y: number },
+  leftEye: { x: number; y: number },
+  rightEye: { x: number; y: number },
   leftCheek: { x: number; y: number },
   rightCheek: { x: number; y: number },
   eyeDist: number,
   foreheadDist: number,
+  angle: number,
+  timeMs: number
+) {
+  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(244, 63, 94, 0.42)');
+
+  const pulse = 1 + 0.08 * Math.sin(timeMs * 0.009);
+  [leftEye, rightEye].forEach((eye) => {
+    drawHeartShape(ctx, eye.x, eye.y, eyeDist * 0.46 * pulse, '#f43f5e', angle, true);
+  });
+
+  // Floating mini hearts above head
+  ctx.save();
+  ctx.translate(eyeCenter.x, eyeCenter.y);
+  ctx.rotate(angle);
+  const haloY = -foreheadDist * 1.12;
+  for (let i = 0; i < 5; i++) {
+    const t = (i / 4) * 2 - 1;
+    const bob = Math.sin(timeMs * 0.005 + i * 1.4) * eyeDist * 0.06;
+    const hx = t * eyeDist * 0.85;
+    const hy = haloY - Math.cos(t * 1.1) * eyeDist * 0.2 + bob;
+    drawHeartShape(ctx, hx, hy, eyeDist * (i === 2 ? 0.26 : 0.19), i % 2 === 0 ? '#fb7185' : '#ec4899', 0, false);
+  }
+  ctx.restore();
+}
+
+function drawSunglasses(
+  ctx: CanvasRenderingContext2D,
+  eyeCenter: { x: number; y: number },
+  eyeDist: number,
   angle: number
 ) {
-  // 1. Tall Bunny Ears
   ctx.save();
   ctx.translate(eyeCenter.x, eyeCenter.y);
   ctx.rotate(angle);
 
-  const earBaseY = -foreheadDist * 0.92;
-  const earOffsetX = eyeDist * 0.48;
-  const earW = eyeDist * 0.42;
-  const earH = eyeDist * 1.45;
+  const lensW = eyeDist * 0.86;
+  const lensH = eyeDist * 0.54;
+  const bridgeW = eyeDist * 0.18;
+  const leftX = -bridgeW / 2 - lensW;
+  const rightX = bridgeW / 2;
+  const topY = -lensH * 0.45;
 
-  [-1, 1].forEach((side) => {
-    ctx.save();
-    ctx.translate(side * earOffsetX, earBaseY);
-    ctx.rotate(side * 0.14);
+  ctx.shadowColor = 'rgba(236, 72, 153, 0.45)';
+  ctx.shadowBlur = eyeDist * 0.16;
 
-    // Outer white ear
-    ctx.fillStyle = '#ffffff';
+  // Frame temples
+  ctx.strokeStyle = '#f43f5e';
+  ctx.lineWidth = Math.max(3, eyeDist * 0.065);
+  ctx.beginPath();
+  ctx.moveTo(leftX, topY + lensH * 0.2);
+  ctx.lineTo(leftX - eyeDist * 0.28, topY + lensH * 0.1);
+  ctx.moveTo(rightX + lensW, topY + lensH * 0.2);
+  ctx.lineTo(rightX + lensW + eyeDist * 0.28, topY + lensH * 0.1);
+  ctx.stroke();
+
+  // Bridge
+  ctx.beginPath();
+  ctx.moveTo(-bridgeW / 2 - 2, topY + lensH * 0.22);
+  ctx.quadraticCurveTo(0, topY + lensH * 0.05, bridgeW / 2 + 2, topY + lensH * 0.22);
+  ctx.stroke();
+
+  [leftX, rightX].forEach((lx) => {
+    const grad = ctx.createLinearGradient(lx, topY, lx + lensW, topY + lensH);
+    grad.addColorStop(0, '#312e81');
+    grad.addColorStop(0.5, '#09090b');
+    grad.addColorStop(1, '#831843');
+
+    ctx.fillStyle = grad;
     ctx.strokeStyle = '#f9a8d4';
-    ctx.lineWidth = Math.max(2, eyeDist * 0.04);
+    ctx.lineWidth = Math.max(2, eyeDist * 0.045);
+
     ctx.beginPath();
-    ctx.ellipse(0, -earH / 2, earW / 2, earH / 2, 0, 0, Math.PI * 2);
+    ctx.roundRect(lx, topY, lensW, lensH, [
+      eyeDist * 0.1,
+      eyeDist * 0.1,
+      eyeDist * 0.26,
+      eyeDist * 0.26,
+    ]);
     ctx.fill();
     ctx.stroke();
 
-    // Inner pink ear
-    ctx.fillStyle = '#fbcfe8';
+    // Glossy reflection stripe
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
     ctx.beginPath();
-    ctx.ellipse(0, -earH * 0.48, earW * 0.26, earH * 0.36, 0, 0, Math.PI * 2);
+    ctx.moveTo(lx + lensW * 0.15, topY);
+    ctx.lineTo(lx + lensW * 0.42, topY);
+    ctx.lineTo(lx + lensW * 0.18, topY + lensH);
+    ctx.lineTo(lx - lensW * 0.05, topY + lensH);
+    ctx.closePath();
     ctx.fill();
-
     ctx.restore();
   });
-  ctx.restore();
 
-  // 2. Soft Pink Blush on Cheeks
-  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(244, 114, 182, 0.45)');
-
-  // 3. Cute Bunny Nose
-  ctx.save();
-  ctx.translate(noseTip.x, noseTip.y);
-  ctx.rotate(angle);
-  ctx.fillStyle = '#f472b6';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, eyeDist * 0.12, eyeDist * 0.08, 0, 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 }
 
@@ -401,100 +764,70 @@ function drawCrownEffect(
   eyeCenter: { x: number; y: number },
   eyeDist: number,
   foreheadDist: number,
-  angle: number
+  angle: number,
+  timeMs: number
 ) {
   ctx.save();
   ctx.translate(eyeCenter.x, eyeCenter.y);
   ctx.rotate(angle);
 
-  const cw = eyeDist * 1.45;
-  const ch = eyeDist * 0.85;
+  const cw = eyeDist * 1.5;
+  const ch = eyeDist * 0.9;
   const baseY = -foreheadDist * 1.02;
 
-  ctx.shadowColor = 'rgba(245, 158, 11, 0.5)';
-  ctx.shadowBlur = eyeDist * 0.18;
+  ctx.shadowColor = 'rgba(245, 158, 11, 0.55)';
+  ctx.shadowBlur = eyeDist * 0.2;
 
   const grad = ctx.createLinearGradient(-cw / 2, baseY - ch, cw / 2, baseY);
-  grad.addColorStop(0, '#fde047');
+  grad.addColorStop(0, '#fef08a');
   grad.addColorStop(0.5, '#f59e0b');
   grad.addColorStop(1, '#fbbf24');
 
   ctx.fillStyle = grad;
-  ctx.strokeStyle = '#fef08a';
+  ctx.strokeStyle = '#fef9c3';
   ctx.lineWidth = Math.max(2, eyeDist * 0.035);
 
   ctx.beginPath();
   ctx.moveTo(-cw / 2, baseY);
-  ctx.lineTo(-cw * 0.56, baseY - ch * 0.72);
+  ctx.lineTo(-cw * 0.58, baseY - ch * 0.74);
   ctx.lineTo(-cw * 0.24, baseY - ch * 0.38);
   ctx.lineTo(0, baseY - ch);
   ctx.lineTo(cw * 0.24, baseY - ch * 0.38);
-  ctx.lineTo(cw * 0.56, baseY - ch * 0.72);
+  ctx.lineTo(cw * 0.58, baseY - ch * 0.74);
   ctx.lineTo(cw / 2, baseY);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Crown jewels
   const jewels = [
     { x: -cw * 0.28, y: baseY - ch * 0.2, color: '#f43f5e' },
-    { x: 0, y: baseY - ch * 0.32, color: '#38bdf8' },
+    { x: 0, y: baseY - ch * 0.34, color: '#38bdf8' },
     { x: cw * 0.28, y: baseY - ch * 0.2, color: '#f43f5e' },
   ];
   jewels.forEach((j) => {
     ctx.fillStyle = j.color;
     ctx.beginPath();
-    ctx.arc(j.x, j.y, eyeDist * 0.065, 0, Math.PI * 2);
+    ctx.arc(j.x, j.y, eyeDist * 0.07, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  ctx.restore();
-}
+  const glint = 0.7 + 0.3 * Math.sin(timeMs * 0.008);
+  drawSparkle(ctx, 0, baseY - ch * 1.06, eyeDist * 0.16 * glint, '#fef9c3');
 
-function drawHeartsEffect(
-  ctx: CanvasRenderingContext2D,
-  eyeCenter: { x: number; y: number },
-  leftCheek: { x: number; y: number },
-  rightCheek: { x: number; y: number },
-  eyeDist: number,
-  foreheadDist: number,
-  _faceHeight: number,
-  angle: number,
-  timeMs: number
-) {
-  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(244, 63, 94, 0.4)');
-
-  // Cheek mini hearts
-  [leftCheek, rightCheek].forEach((cheek) => {
-    drawHeartShape(ctx, cheek.x, cheek.y + eyeDist * 0.1, eyeDist * 0.16, '#fb7185', angle);
-  });
-
-  // Floating heart halo above head
-  ctx.save();
-  ctx.translate(eyeCenter.x, eyeCenter.y);
-  ctx.rotate(angle);
-
-  const haloY = -foreheadDist * 1.15;
-  const count = 5;
-  for (let i = 0; i < count; i++) {
-    const t = (i / (count - 1)) * 2 - 1; // -1 to 1
-    const bob = Math.sin(timeMs * 0.004 + i * 1.3) * eyeDist * 0.06;
-    const hx = t * eyeDist * 0.85;
-    const hy = haloY - Math.cos(t * 1.1) * eyeDist * 0.22 + bob;
-    const size = eyeDist * (i === 2 ? 0.26 : 0.19);
-    drawHeartShape(ctx, hx, hy, size, i % 2 === 0 ? '#f43f5e' : '#ec4899', 0);
-  }
   ctx.restore();
 }
 
 function drawDevilEffect(
   ctx: CanvasRenderingContext2D,
   eyeCenter: { x: number; y: number },
+  leftEye: { x: number; y: number },
+  rightEye: { x: number; y: number },
   leftCheek: { x: number; y: number },
   rightCheek: { x: number; y: number },
   eyeDist: number,
   foreheadDist: number,
-  angle: number
+  angle: number,
+  timeMs: number
 ) {
   ctx.save();
   ctx.translate(eyeCenter.x, eyeCenter.y);
@@ -502,24 +835,28 @@ function drawDevilEffect(
 
   const hornBaseY = -foreheadDist * 0.85;
   const hornOffsetX = eyeDist * 0.6;
-  const hornH = eyeDist * 0.72;
-  const hornW = eyeDist * 0.34;
+  const hornH = eyeDist * 0.78;
+  const hornW = eyeDist * 0.36;
 
   [-1, 1].forEach((side) => {
     ctx.save();
     ctx.translate(side * hornOffsetX, hornBaseY);
 
+    ctx.shadowColor = 'rgba(239, 68, 68, 0.55)';
+    ctx.shadowBlur = eyeDist * 0.16;
+
     const grad = ctx.createLinearGradient(0, -hornH, 0, 0);
-    grad.addColorStop(0, '#ef4444');
+    grad.addColorStop(0, '#f87171');
+    grad.addColorStop(0.5, '#dc2626');
     grad.addColorStop(1, '#7f1d1d');
 
     ctx.fillStyle = grad;
-    ctx.strokeStyle = '#fca5a5';
+    ctx.strokeStyle = '#fecaca';
     ctx.lineWidth = Math.max(1.5, eyeDist * 0.03);
 
     ctx.beginPath();
     ctx.moveTo(-side * hornW * 0.4, 0);
-    ctx.quadraticCurveTo(side * hornW * 0.8, -hornH * 0.45, side * hornW * 0.35, -hornH);
+    ctx.quadraticCurveTo(side * hornW * 0.85, -hornH * 0.45, side * hornW * 0.35, -hornH);
     ctx.quadraticCurveTo(side * hornW * 0.15, -hornH * 0.4, side * hornW * 0.4, 0);
     ctx.closePath();
     ctx.fill();
@@ -528,55 +865,30 @@ function drawDevilEffect(
     ctx.restore();
   });
 
+  // Subtle floating fire embers
+  for (let i = 0; i < 4; i++) {
+    const ex = (i - 1.5) * eyeDist * 0.7;
+    const ey = hornBaseY - hornH * 0.4 - ((timeMs * 0.04 + i * 25) % (eyeDist * 0.5));
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.75)';
+    ctx.beginPath();
+    ctx.arc(ex, ey, eyeDist * 0.035, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   ctx.restore();
-  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(239, 68, 68, 0.32)');
-}
 
-function drawBlushEffect(
-  ctx: CanvasRenderingContext2D,
-  eyeCenter: { x: number; y: number },
-  leftCheek: { x: number; y: number },
-  rightCheek: { x: number; y: number },
-  eyeDist: number,
-  angle: number,
-  timeMs: number
-) {
-  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(251, 113, 133, 0.5)');
-
-  // Anime cheek diagonal highlight lines
-  [leftCheek, rightCheek].forEach((cheek) => {
-    ctx.save();
-    ctx.translate(cheek.x, cheek.y + eyeDist * 0.1);
-    ctx.rotate(angle);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.lineWidth = Math.max(1.5, eyeDist * 0.025);
-    ctx.lineCap = 'round';
-    [-1, 0, 1].forEach((offset) => {
-      const ox = offset * eyeDist * 0.08;
-      ctx.beginPath();
-      ctx.moveTo(ox - eyeDist * 0.03, eyeDist * 0.05);
-      ctx.lineTo(ox + eyeDist * 0.03, -eyeDist * 0.05);
-      ctx.stroke();
-    });
-    ctx.restore();
+  // Smoky red eye glow
+  [leftEye, rightEye].forEach((eye) => {
+    const grad = ctx.createRadialGradient(eye.x, eye.y, 0, eye.x, eye.y, eyeDist * 0.25);
+    grad.addColorStop(0, 'rgba(239, 68, 68, 0.35)');
+    grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(eye.x, eye.y, eyeDist * 0.25, 0, Math.PI * 2);
+    ctx.fill();
   });
 
-  // Twinkling sparkles around face
-  ctx.save();
-  ctx.translate(eyeCenter.x, eyeCenter.y);
-  ctx.rotate(angle);
-  const pulse = 0.75 + 0.25 * Math.sin(timeMs * 0.006);
-  const spots = [
-    { x: -eyeDist * 1.15, y: -eyeDist * 0.65, s: 0.18 },
-    { x: eyeDist * 1.18, y: -eyeDist * 0.55, s: 0.15 },
-    { x: eyeDist * 0.95, y: eyeDist * 0.65, s: 0.14 },
-    { x: -eyeDist * 0.95, y: eyeDist * 0.7, s: 0.16 },
-  ];
-  spots.forEach((sp, i) => {
-    const p = i % 2 === 0 ? pulse : 1.5 - pulse;
-    drawSparkle(ctx, sp.x, sp.y, eyeDist * sp.s * p, '#fde047');
-  });
-  ctx.restore();
+  drawSoftCheeks(ctx, leftCheek, rightCheek, eyeDist, 'rgba(220, 38, 38, 0.3)');
 }
 
 function drawSoftCheeks(
@@ -587,7 +899,7 @@ function drawSoftCheeks(
   color: string
 ) {
   [leftCheek, rightCheek].forEach((cheek) => {
-    const r = eyeDist * 0.34;
+    const r = eyeDist * 0.36;
     const cy = cheek.y + eyeDist * 0.12;
     const grad = ctx.createRadialGradient(cheek.x, cy, 0, cheek.x, cy, r);
     grad.addColorStop(0, color);
@@ -605,18 +917,31 @@ function drawHeartShape(
   cy: number,
   size: number,
   color: string,
-  angle: number
+  angle: number,
+  glossy = false
 ) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(angle);
   ctx.fillStyle = color;
+  if (glossy) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = size * 0.35;
+  }
   ctx.beginPath();
   const s = size * 0.5;
   ctx.moveTo(0, s * 0.85);
   ctx.bezierCurveTo(-s * 1.3, -s * 0.1, -s * 0.7, -s * 1.1, 0, -s * 0.35);
   ctx.bezierCurveTo(s * 0.7, -s * 1.1, s * 1.3, -s * 0.1, 0, s * 0.85);
   ctx.fill();
+
+  if (glossy) {
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.42, -s * 0.38, s * 0.18, s * 0.1, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 

@@ -8,13 +8,14 @@ export type PhotoFilter = 'normal' | 'bw' | 'vintage' | 'warm' | 'cool' | 'soft'
 
 export type FaceEffectId =
   | 'none'
+  | 'dog'
+  | 'rainbow'
+  | 'butterfly'
   | 'cat'
-  | 'bunny'
+  | 'hearteyes'
   | 'glasses'
   | 'crown'
-  | 'hearts'
-  | 'devil'
-  | 'blush';
+  | 'devil';
 
 export interface FaceEffectOption {
   id: FaceEffectId;

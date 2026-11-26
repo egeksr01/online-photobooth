@@ -82,18 +82,18 @@ export async function generatePhotoboothCanvas(
   const colorScheme = FRAME_BG_COLORS[config.frameColor] || FRAME_BG_COLORS.black;
 
   if (config.layout === 'film') {
-    // Classic Film Strip Layout
-    const width = 1200;
-    const padding = 70;
-    const sprocketHeight = 50;
-    const sprocketWidth = 36;
-    const sprocketGap = 10;
-    const gap = 35;
-    const photoWidth = width - padding * 2;
+    // Classic 35mm Side-Perforated Film Strip Layout
+    const width = 1260;
+    const sprocketMargin = 86;
+    const sprocketWidth = 34;
+    const sprocketHeight = 48;
+    const sidePadding = sprocketMargin + 28;
+    const gap = 52;
+    const photoWidth = width - sidePadding * 2;
     const photoHeight = Math.round(photoWidth * 0.72);
-    const headerHeight = config.headerText ? 120 : 60;
-    const footerHeight = 220;
-    const totalHeight = sprocketHeight + headerHeight + 4 * photoHeight + 3 * gap + footerHeight + sprocketHeight;
+    const headerHeight = config.headerText ? 120 : 50;
+    const footerHeight = 230;
+    const totalHeight = 60 + headerHeight + 4 * photoHeight + 3 * gap + footerHeight;
 
     canvas.width = width;
     canvas.height = totalHeight;
@@ -102,28 +102,37 @@ export async function generatePhotoboothCanvas(
     ctx.fillStyle = colorScheme.bg;
     ctx.fillRect(0, 0, width, totalHeight);
 
-    // Draw sprocket holes (top)
-    const numSprockets = 10;
-    const sprocketAreaWidth = width - 40;
-    const sprocketSpacing = sprocketAreaWidth / numSprockets;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    for (let i = 0; i < numSprockets; i++) {
-      const sx = 20 + i * sprocketSpacing + (sprocketSpacing - sprocketWidth) / 2;
-      ctx.beginPath();
-      ctx.roundRect(sx, sprocketGap, sprocketWidth, sprocketHeight - sprocketGap * 2, 4);
-      ctx.fill();
-    }
+    const isLightBg =
+      config.frameColor === 'white' ||
+      config.frameColor === 'cream' ||
+      config.frameColor === 'pink';
 
-    // Draw sprocket holes (bottom)
+    // Draw side sprocket holes (left & right columns)
+    const topMargin = 48;
+    const bottomMargin = 48;
+    const usableHeight = totalHeight - topMargin - bottomMargin;
+    const numSprockets = Math.floor(usableHeight / 92);
+    const sprocketStep = (usableHeight - sprocketHeight) / Math.max(1, numSprockets - 1);
+
+    const holeFill = isLightBg ? 'rgba(24, 24, 27, 0.22)' : '#050507';
+    const holeStroke = isLightBg ? 'rgba(0, 0, 0, 0.18)' : 'rgba(255, 255, 255, 0.22)';
+
     for (let i = 0; i < numSprockets; i++) {
-      const sx = 20 + i * sprocketSpacing + (sprocketSpacing - sprocketWidth) / 2;
-      ctx.beginPath();
-      ctx.roundRect(sx, totalHeight - sprocketHeight + sprocketGap, sprocketWidth, sprocketHeight - sprocketGap * 2, 4);
-      ctx.fill();
+      const sy = topMargin + i * sprocketStep;
+
+      [26, width - 26 - sprocketWidth].forEach((sx) => {
+        ctx.fillStyle = holeFill;
+        ctx.strokeStyle = holeStroke;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, sprocketWidth, sprocketHeight, 6);
+        ctx.fill();
+        ctx.stroke();
+      });
     }
 
     // Header Text
-    let currentY = sprocketHeight + 20;
+    let currentY = 60;
     if (config.headerText) {
       ctx.fillStyle = colorScheme.text;
       ctx.font = '700 38px "Outfit", sans-serif';
@@ -132,7 +141,7 @@ export async function generatePhotoboothCanvas(
       ctx.fillText(config.headerText.toUpperCase(), width / 2, currentY + 45);
       currentY += headerHeight;
     } else {
-      currentY += 20;
+      currentY += 15;
     }
 
     // Draw 4 Photos
@@ -141,32 +150,36 @@ export async function generatePhotoboothCanvas(
 
       ctx.save();
       ctx.filter = FILTER_CANVAS_MAP[config.filter] || 'none';
-      drawImageCover(ctx, img, padding, y, photoWidth, photoHeight, 4);
+      drawImageCover(ctx, img, sidePadding, y, photoWidth, photoHeight, 6);
       ctx.restore();
 
-      // Thicker film-style border
-      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      // Film frame border
+      ctx.strokeStyle = isLightBg ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.16)';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(padding, y, photoWidth, photoHeight, 4);
+      ctx.roundRect(sidePadding, y, photoWidth, photoHeight, 6);
       ctx.stroke();
 
-      // Frame number label
+      // Kodak-style film markings under each frame
       ctx.fillStyle = colorScheme.subtext;
-      ctx.font = '500 16px "Courier New", monospace';
+      ctx.font = '600 18px "Courier New", monospace';
+      ctx.textAlign = 'left';
+      ctx.letterSpacing = '2px';
+      ctx.fillText('KODAK 400', sidePadding + 4, y + photoHeight + 26);
+
       ctx.textAlign = 'right';
-      ctx.fillText(`${i + 1}A`, width - padding + 30, y + 20);
+      ctx.fillText(`${i + 1}A`, sidePadding + photoWidth - 4, y + photoHeight + 26);
     });
 
     // Footer Area
-    const footerY = currentY + 4 * photoHeight + 3 * gap + 50;
+    const footerY = currentY + 4 * photoHeight + 3 * gap + 65;
 
     if (config.footerText) {
       ctx.fillStyle = colorScheme.text;
       ctx.font = '600 36px "Playfair Display", serif';
       ctx.textAlign = 'center';
       ctx.letterSpacing = '2px';
-      ctx.fillText(config.footerText, width / 2, footerY + 30);
+      ctx.fillText(config.footerText, width / 2, footerY + 25);
     }
 
     if (config.showDate) {
@@ -175,17 +188,17 @@ export async function generatePhotoboothCanvas(
       const timeStr = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
       ctx.fillStyle = colorScheme.subtext;
-      ctx.font = '500 24px "Outfit", monospace';
+      ctx.font = '500 22px "Outfit", monospace';
       ctx.textAlign = 'center';
       ctx.letterSpacing = '3px';
-      ctx.fillText(`★ ${dateStr} • ${timeStr} ★`, width / 2, footerY + (config.footerText ? 85 : 45));
+      ctx.fillText(`★ ${dateStr} • ${timeStr} ★`, width / 2, footerY + (config.footerText ? 80 : 40));
     }
 
     ctx.fillStyle = colorScheme.subtext;
-    ctx.font = '700 18px "Outfit", sans-serif';
+    ctx.font = '700 16px "Outfit", sans-serif';
     ctx.textAlign = 'center';
     ctx.letterSpacing = '5px';
-    ctx.fillText('SNAP TOGETHER PHOTOBOOTH', width / 2, totalHeight - sprocketHeight - 20);
+    ctx.fillText('SNAP TOGETHER PHOTOBOOTH', width / 2, totalHeight - 36);
 
   } else if (config.layout === 'strip') {
     // 1x4 Vertical Photostrip (Standard high quality 1200 x 3800)
