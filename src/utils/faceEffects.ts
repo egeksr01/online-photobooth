@@ -135,7 +135,7 @@ export function drawHandHeart(
     const mid = midpoint(thumbTip, idxTip);
     const d = dist(thumbTip, idxTip);
     const size = Math.max(destW * 0.05, d * 1.2);
-    const y = mid.y + destW * 0.01;
+    const y = mid.y - size * 0.6;
     const angle = 0;
 
     const pulse = 1 + 0.08 * Math.sin(timeMs * 0.01);
