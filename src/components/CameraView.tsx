@@ -605,25 +605,38 @@ const captureWithFlash = async (): Promise<string> => {
 
           // Hand-gesture heart for the love filter
           if (activeEffect === 'hearteyes') {
-            const hands = detectHandsForVideo(video);
+            let hands: any = null;
+            let err: any = null;
+            try {
+              hands = detectHandsForVideo(video);
+            } catch (e) {
+              err = e;
+            }
             ctx.save();
-            ctx.fillStyle = 'rgba(255,255,255,0.9)';
-            ctx.font = '14px sans-serif';
-            ctx.fillText(`hands: ${hands ? hands.length : 'null'} ready:${isHandModelLoading ? 'loading' : 'ok'}`, 12, 24);
+            ctx.fillStyle = 'rgba(255,0,0,0.95)';
+            ctx.font = '16px sans-serif';
+            ctx.fillText(`hands: ${hands ? hands.length : (err ? 'ERR' : 'null')} ready:${isHandModelLoading ? 'loading' : 'ok'}`, 12, 24);
             ctx.restore();
+            if (err) {
+              console.error('hand detect error', err);
+            }
             if (hands && hands.length > 0) {
-              drawHandHeart(
-                ctx,
-                hands,
-                video.videoWidth,
-                video.videoHeight,
-                0,
-                0,
-                canvas.width,
-                canvas.height,
-                true,
-                timeMs
-              );
+              try {
+                drawHandHeart(
+                  ctx,
+                  hands,
+                  video.videoWidth,
+                  video.videoHeight,
+                  0,
+                  0,
+                  canvas.width,
+                  canvas.height,
+                  true,
+                  timeMs
+                );
+              } catch (e) {
+                console.error('drawHandHeart error', e);
+              }
             }
           }
         }
