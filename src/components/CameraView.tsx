@@ -364,19 +364,29 @@ export const CameraView: React.FC<CameraViewProps> = ({
       }
 
       // Draw hand heart on captured photo too
-      if (activeEffectRef.current === 'hearteyes' && lastHandsRef.current) {
-        drawHandHeart(
-          ctx,
-          lastHandsRef.current,
-          localVideo.videoWidth,
-          localVideo.videoHeight,
-          0,
-          0,
-          canvas.width,
-          canvas.height,
-          true,
-          performance.now()
-        );
+      if (activeEffectRef.current === 'hearteyes') {
+        let handsForCapture: any = lastHandsRef.current;
+        if (!handsForCapture) {
+          try {
+            handsForCapture = detectHandsForVideo(localVideo);
+          } catch {
+            handsForCapture = null;
+          }
+        }
+        if (handsForCapture) {
+          drawHandHeart(
+            ctx,
+            handsForCapture,
+            localVideo.videoWidth,
+            localVideo.videoHeight,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+            true,
+            performance.now()
+          );
+        }
       }
     }
   } else {
