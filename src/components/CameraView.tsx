@@ -669,7 +669,7 @@ const captureWithFlash = async (): Promise<string> => {
         className="fixed inset-0 z-[100] bg-white pointer-events-none opacity-0 transition-opacity duration-200"
       />
       {/* Debug overlay */}
-      <div ref={handDebugRef} className="absolute top-2 left-2 z-30 bg-black/80 text-white text-xs px-2 py-1 rounded" />
+      <div ref={handDebugRef} className="absolute top-2 left-2 z-30 bg-black/80 text-white text-xs px-2 py-1 rounded">waiting...</div>
 
       {/* Top Controls Bar */}
       <div className="w-full flex items-center justify-between gap-1.5 mb-3 bg-slate-900/90 backdrop-blur-md p-2 sm:px-4 sm:py-3 rounded-2xl border border-slate-800 shadow-lg">
