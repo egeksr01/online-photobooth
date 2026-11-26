@@ -124,7 +124,7 @@ export function drawHandHeart(
     const d = dist(thumbTip, idxTip);
     const size = Math.max(d * 0.45, destW * 0.03);
     const y = mid.y;
-    const angle = Math.atan2(idxTip.y - thumbTip.y, idxTip.x - thumbTip.x) + Math.PI / 2;
+    const angle = 0;
 
     const pulse = 1 + 0.08 * Math.sin(timeMs * 0.01);
     drawHeartShape(ctx, mid.x, y, size * pulse, '#f43f5e', angle, true);
