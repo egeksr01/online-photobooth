@@ -12,9 +12,11 @@ import {
 import confetti from 'canvas-confetti';
 import { playCountdownBeep, playShutterSound } from '../utils/soundEffects';
 import { useFaceLandmarker } from '../hooks/useFaceLandmarker';
+import { useHandLandmarker } from '../hooks/useHandLandmarker';
 import {
   FACE_EFFECTS,
   drawFaceEffects,
+  drawHandHeart,
   smoothLandmarks,
   type FaceLandmark,
 } from '../utils/faceEffects';
@@ -70,6 +72,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
   const { isModelLoading, modelError, isReady: isFaceModelReady, detectForVideo } =
     useFaceLandmarker(activeEffect !== 'none');
+  const { detectForVideo: detectHandsForVideo } = useHandLandmarker(activeEffect === 'hearteyes');
 
   // Capture sequence state
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
@@ -594,6 +597,25 @@ const captureWithFlash = async (): Promise<string> => {
               true,
               timeMs
             );
+          }
+
+          // Hand-gesture heart for the love filter
+          if (activeEffect === 'hearteyes') {
+            const hands = detectHandsForVideo(video);
+            if (hands && hands.length > 0) {
+              drawHandHeart(
+                ctx,
+                hands,
+                video.videoWidth,
+                video.videoHeight,
+                0,
+                0,
+                canvas.width,
+                canvas.height,
+                true,
+                timeMs
+              );
+            }
           }
         }
       }

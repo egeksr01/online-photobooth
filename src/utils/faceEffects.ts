@@ -91,6 +91,60 @@ export function mapLandmarkToCanvas(
   };
 }
 
+/**
+ * Draws a heart above the index+middle fingertips when a peace/V gesture is detected.
+ */
+export function drawHandHeart(
+  ctx: CanvasRenderingContext2D,
+  hands: FaceLandmark[][],
+  videoW: number,
+  videoH: number,
+  destX: number,
+  destY: number,
+  destW: number,
+  destH: number,
+  mirror = true,
+  timeMs = 0
+) {
+  if (!hands.length || !videoW || !videoH || !destW || !destH) return;
+
+  for (const hand of hands) {
+    if (hand.length < 21) continue;
+
+    const map = (idx: number) =>
+      mapLandmarkToCanvas(hand[idx], videoW, videoH, destX, destY, destW, destH, mirror);
+
+    const idxTip = map(8);
+    const idxPip = map(6);
+    const midTip = map(12);
+    const midPip = map(10);
+    const ringTip = map(16);
+    const ringPip = map(14);
+    const pinkyTip = map(20);
+    const pinkyPip = map(18);
+
+    // Peace / V gesture: index & middle extended, ring & pinky folded
+    const indexExtended = idxTip.y < idxPip.y;
+    const middleExtended = midTip.y < midPip.y;
+    const ringFolded = ringTip.y > ringPip.y;
+    const pinkyFolded = pinkyTip.y > pinkyPip.y;
+
+    if (!(indexExtended && middleExtended && ringFolded && pinkyFolded)) continue;
+
+    const mid = midpoint(idxTip, midTip);
+    const d = dist(idxTip, midTip);
+    const size = Math.max(d * 1.5, destW * 0.06);
+    const y = mid.y - d * 1.1 - size * 0.2;
+
+    const pulse = 1 + 0.1 * Math.sin(timeMs * 0.01);
+    drawHeartShape(ctx, mid.x, y, size * pulse, '#f43f5e', 0, true);
+
+    // Sparkle accents
+    drawSparkle(ctx, mid.x - size * 0.55, y - size * 0.35, size * 0.12, '#fef08a');
+    drawSparkle(ctx, mid.x + size * 0.55, y - size * 0.35, size * 0.12, '#fef08a');
+  }
+}
+
 function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
