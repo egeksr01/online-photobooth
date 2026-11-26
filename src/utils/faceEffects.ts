@@ -127,18 +127,22 @@ export function drawHandHeart(
 
     // Debug markers to verify landmark mapping
     ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#00ff00';
     ctx.beginPath();
-    ctx.arc(thumbTip.x, thumbTip.y, 6, 0, Math.PI * 2);
+    ctx.arc(thumbTip.x, thumbTip.y, 18, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#0000ff';
     ctx.beginPath();
-    ctx.arc(idxTip.x, idxTip.y, 6, 0, Math.PI * 2);
+    ctx.arc(idxTip.x, idxTip.y, 18, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffff00';
     ctx.beginPath();
-    ctx.arc(mid.x, y, 6, 0, Math.PI * 2);
+    ctx.arc(mid.x, y, 18, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#ff0000';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('HAND', mid.x + 20, y);
     ctx.restore();
 
     const pulse = 1 + 0.08 * Math.sin(timeMs * 0.01);
