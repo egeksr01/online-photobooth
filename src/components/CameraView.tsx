@@ -61,6 +61,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const localLandmarksRef = useRef<FaceLandmark[][]>([]);
   const lastHandsRef = useRef<any>(null);
   const missingHandsFramesRef = useRef(0);
+  const gestureActiveRef = useRef(false);
+  const gestureMissRef = useRef(0);
   const flashOverlayRef = useRef<HTMLDivElement>(null);
   const handDebugRef = useRef<HTMLDivElement>(null);
 
@@ -662,26 +664,39 @@ const captureWithFlash = async (): Promise<string> => {
                 lastHandsRef.current = null;
               }
             }
-            const handsToDraw = (hands && hands.length > 0) ? hands : lastHandsRef.current;
 
             let gestureOk = false;
             if (hands && hands.length > 0) {
               const h = hands[0];
-              const tipsClose = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y) < 0.12;
+              const tipsClose = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y) < 0.15;
               const middleFolded = h[12].y > h[10].y;
               const ringFolded = h[16].y > h[14].y;
               const pinkyFolded = h[20].y > h[18].y;
               gestureOk = tipsClose && middleFolded && ringFolded && pinkyFolded;
             }
-            if (handDebugRef.current) {
-              handDebugRef.current.textContent = `hands:${hands ? hands.length : 'null'} held:${lastHandsRef.current ? 'yes' : 'no'} gesture:${gestureOk ? 'OK' : 'NO'}`;
+            if (gestureOk) {
+              gestureActiveRef.current = true;
+              gestureMissRef.current = 0;
+              if (hands && hands.length > 0) {
+                lastHandsRef.current = hands;
+              }
+            } else {
+              gestureMissRef.current += 1;
+              if (gestureMissRef.current > 8) {
+                gestureActiveRef.current = false;
+                lastHandsRef.current = null;
+              }
             }
 
-            if (handsToDraw && handsToDraw.length > 0) {
+            if (handDebugRef.current) {
+              handDebugRef.current.textContent = `hands:${hands ? hands.length : 'null'} held:${lastHandsRef.current ? 'yes' : 'no'} gesture:${gestureActiveRef.current ? 'OK' : 'NO'}`;
+            }
+
+            if (gestureActiveRef.current && lastHandsRef.current) {
               try {
                 drawHandHeart(
                   ctx,
-                  handsToDraw,
+                  lastHandsRef.current,
                   video.videoWidth,
                   video.videoHeight,
                   0,
