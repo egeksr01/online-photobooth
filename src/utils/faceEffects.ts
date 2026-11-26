@@ -668,7 +668,7 @@ function drawHeartEyesEffect(
 
   const pulse = 1 + 0.08 * Math.sin(timeMs * 0.009);
   [leftEye, rightEye].forEach((eye) => {
-    drawHeartShape(ctx, eye.x, eye.y, eyeDist * 0.46 * pulse, '#f43f5e', angle, true);
+    drawHeartShape(ctx, eye.x, eye.y, eyeDist * 0.72 * pulse, '#f43f5e', angle, true);
   });
 
   // Floating mini hearts above head
