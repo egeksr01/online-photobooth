@@ -251,16 +251,16 @@ function drawDogEffect(
   ctx.translate(eyeCenter.x, eyeCenter.y);
   ctx.rotate(angle);
 
-  const earY = -foreheadDist * 0.82;
+  const earY = -foreheadDist * 1.35;
   const earX = eyeDist * 0.92;
   const earW = eyeDist * 0.68;
-  const earH = eyeDist * 1.15;
+  const earH = eyeDist * 1.0;
 
   [-1, 1].forEach((side) => {
     const flop = Math.sin(timeMs * 0.004 + side) * 0.04;
     ctx.save();
     ctx.translate(side * earX, earY);
-    ctx.rotate(side * 0.42 + flop);
+    ctx.rotate(side * 0.22 + flop);
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
     ctx.shadowBlur = eyeDist * 0.14;
