@@ -137,15 +137,11 @@ export function drawHandHeart(
 
     const mid = midpoint(thumbTip, idxTip);
     const d = dist(thumbTip, idxTip);
-    const size = Math.max(d * 1.5, destW * 0.06);
-    const y = mid.y - d * 1.1 - size * 0.2;
+    const size = Math.max(d * 0.85, destW * 0.04);
+    const y = mid.y - size * 0.15;
 
-    const pulse = 1 + 0.1 * Math.sin(timeMs * 0.01);
+    const pulse = 1 + 0.08 * Math.sin(timeMs * 0.01);
     drawHeartShape(ctx, mid.x, y, size * pulse, '#f43f5e', 0, true);
-
-    // Sparkle accents
-    drawSparkle(ctx, mid.x - size * 0.55, y - size * 0.35, size * 0.12, '#fef08a');
-    drawSparkle(ctx, mid.x + size * 0.55, y - size * 0.35, size * 0.12, '#fef08a');
   }
 }
 
