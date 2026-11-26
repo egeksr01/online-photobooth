@@ -114,6 +114,9 @@ export function drawHandHeart(
     const map = (idx: number) =>
       mapLandmarkToCanvas(hand[idx], videoW, videoH, destX, destY, destW, destH, mirror);
 
+    const thumbTip = map(4);
+    const thumbIp = map(3);
+    const thumbWrist = map(0);
     const idxTip = map(8);
     const idxPip = map(6);
     const midTip = map(12);
@@ -123,16 +126,17 @@ export function drawHandHeart(
     const pinkyTip = map(20);
     const pinkyPip = map(18);
 
-    // Peace / V gesture: index & middle extended, ring & pinky folded
+    // Thumb + index gesture: index extended, other fingers folded, thumb extended
     const indexExtended = idxTip.y < idxPip.y;
-    const middleExtended = midTip.y < midPip.y;
+    const middleFolded = midTip.y > midPip.y;
     const ringFolded = ringTip.y > ringPip.y;
     const pinkyFolded = pinkyTip.y > pinkyPip.y;
+    const thumbExtended = dist(thumbTip, thumbWrist) > dist(thumbIp, thumbWrist) * 1.05;
 
-    if (!(indexExtended && middleExtended && ringFolded && pinkyFolded)) continue;
+    if (!(indexExtended && middleFolded && ringFolded && pinkyFolded && thumbExtended)) continue;
 
-    const mid = midpoint(idxTip, midTip);
-    const d = dist(idxTip, midTip);
+    const mid = midpoint(thumbTip, idxTip);
+    const d = dist(thumbTip, idxTip);
     const size = Math.max(d * 1.5, destW * 0.06);
     const y = mid.y - d * 1.1 - size * 0.2;
 
