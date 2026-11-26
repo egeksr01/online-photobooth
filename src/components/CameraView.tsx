@@ -11,7 +11,14 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { playCountdownBeep, playShutterSound } from '../utils/soundEffects';
-import type { PhotoboothMode } from '../types/photobooth';
+import { useFaceLandmarker } from '../hooks/useFaceLandmarker';
+import {
+  FACE_EFFECTS,
+  drawFaceEffects,
+  smoothLandmarks,
+  type FaceLandmark,
+} from '../utils/faceEffects';
+import type { PhotoboothMode, FaceEffectId } from '../types/photobooth';
 
 interface CameraViewProps {
   mode: PhotoboothMode;
@@ -45,9 +52,11 @@ export const CameraView: React.FC<CameraViewProps> = ({
   incomingShot: _incomingShot,
 }: CameraViewProps) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
+  const localOverlayRef = useRef<HTMLCanvasElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const localLandmarksRef = useRef<FaceLandmark[][]>([]);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
@@ -55,6 +64,12 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const [isMicMuted, setIsMicMuted] = useState<boolean>(false);
   const [isFlashEnabled, setIsFlashEnabled] = useState<boolean>(true);
   const [isFlashing, setIsFlashing] = useState<boolean>(false);
+  const [activeEffect, setActiveEffect] = useState<FaceEffectId>('none');
+  const activeEffectRef = useRef<FaceEffectId>('none');
+  activeEffectRef.current = activeEffect;
+
+  const { isModelLoading, modelError, isReady: isFaceModelReady, detectForVideo } =
+    useFaceLandmarker(activeEffect !== 'none');
 
   // Capture sequence state
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
@@ -322,6 +337,22 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
       ctx.drawImage(localVideo, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
       ctx.restore();
+
+      if (activeEffectRef.current !== 'none' && localLandmarksRef.current.length > 0) {
+        drawFaceEffects(
+          ctx,
+          localLandmarksRef.current,
+          activeEffectRef.current,
+          localVideo.videoWidth,
+          localVideo.videoHeight,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+          true,
+          performance.now()
+        );
+      }
     }
   } else {
     // Duo Mode: Split side-by-side composite
@@ -354,6 +385,22 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
       ctx.drawImage(localVideo, sx, sy, sWidth, sHeight, 0, 0, halfWidth, canvas.height);
       ctx.restore();
+
+      if (activeEffectRef.current !== 'none' && localLandmarksRef.current.length > 0) {
+        drawFaceEffects(
+          ctx,
+          localLandmarksRef.current,
+          activeEffectRef.current,
+          localVideo.videoWidth,
+          localVideo.videoHeight,
+          0,
+          0,
+          halfWidth,
+          canvas.height,
+          true,
+          performance.now()
+        );
+      }
     }
 
     // 2. Draw Remote User on Right Half
@@ -475,6 +522,78 @@ const captureWithFlash = async (): Promise<string> => {
       start4ShotSequence();
     }
   }, [externalCaptureTrigger]);
+
+  // Real-time face tracking & AR overlay loop
+  useEffect(() => {
+    const overlay = localOverlayRef.current;
+    if (activeEffect === 'none') {
+      localLandmarksRef.current = [];
+      if (overlay) {
+        const ctx = overlay.getContext('2d');
+        ctx?.clearRect(0, 0, overlay.width, overlay.height);
+      }
+      return;
+    }
+
+    if (!isFaceModelReady) return;
+
+    let rafId = 0;
+
+    const renderLoop = (timeMs: number) => {
+      const video = localVideoRef.current;
+      const canvas = localOverlayRef.current;
+
+      if (video && canvas && video.readyState >= 2 && video.videoWidth > 0) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetW = Math.max(1, Math.round(canvas.clientWidth * dpr));
+        const targetH = Math.max(1, Math.round(canvas.clientHeight * dpr));
+
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          const detected = detectForVideo(video);
+          if (detected !== null) {
+            if (detected.length > 0) {
+              localLandmarksRef.current = smoothLandmarks(
+                localLandmarksRef.current.length > 0 ? localLandmarksRef.current : null,
+                detected,
+                0.5
+              );
+            } else {
+              localLandmarksRef.current = [];
+            }
+          }
+
+          if (localLandmarksRef.current.length > 0) {
+            drawFaceEffects(
+              ctx,
+              localLandmarksRef.current,
+              activeEffect,
+              video.videoWidth,
+              video.videoHeight,
+              0,
+              0,
+              canvas.width,
+              canvas.height,
+              true,
+              timeMs
+            );
+          }
+        }
+      }
+
+      rafId = requestAnimationFrame(renderLoop);
+    };
+
+    rafId = requestAnimationFrame(renderLoop);
+    return () => cancelAnimationFrame(rafId);
+  }, [activeEffect, isFaceModelReady, detectForVideo, mode, isDuoConnected]);
 
   return (
     <div className="relative w-full max-w-5xl mx-auto px-4 py-4 flex flex-col items-center">
@@ -612,6 +731,10 @@ const captureWithFlash = async (): Promise<string> => {
               }}
               className="w-full h-full object-cover"
             />
+            <canvas
+              ref={localOverlayRef}
+              className="absolute inset-0 w-full h-full pointer-events-none z-10"
+            />
             {/* Solo Aesthetic Corner Viewfinder brackets */}
             <div className="absolute inset-6 pointer-events-none border border-white/20 rounded-2xl">
               <div className="absolute top-0 left-0 w-6 h-6 border-t-2 border-l-2 border-rose-400" />
@@ -647,6 +770,10 @@ const captureWithFlash = async (): Promise<string> => {
                   transform: 'scaleX(-1)',
                 }}
                 className="w-full h-full object-cover"
+              />
+              <canvas
+                ref={localOverlayRef}
+                className="absolute inset-0 w-full h-full pointer-events-none z-10"
               />
               <div className="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-300 border border-white/10">
                 Sen
@@ -697,6 +824,45 @@ const captureWithFlash = async (): Promise<string> => {
             {statusMessage}
           </div>
         )}
+
+        {/* Face Tracking Model Loading / Error Indicator */}
+        {activeEffect !== 'none' && (isModelLoading || modelError) && (
+          <div className="absolute top-3 left-3 z-20 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full text-[11px] font-semibold border border-white/15 shadow-lg flex items-center gap-1.5">
+            {modelError ? (
+              <span className="text-rose-300">{modelError}</span>
+            ) : (
+              <>
+                <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
+                <span className="text-slate-200">Yüz takibi hazırlanıyor...</span>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Snapchat-style Face-Tracking AR Effects Bar */}
+      <div className="w-full mt-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {FACE_EFFECTS.map((effect) => {
+            const isSelected = activeEffect === effect.id;
+            return (
+              <button
+                key={effect.id}
+                type="button"
+                disabled={isCapturing}
+                onClick={() => setActiveEffect(effect.id)}
+                className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl text-xs font-semibold border transition-all ${
+                  isSelected
+                    ? 'bg-rose-500/20 border-rose-500 text-white shadow-md shadow-rose-500/15 scale-[1.03]'
+                    : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
+                } disabled:opacity-50`}
+              >
+                <span className="text-base leading-none">{effect.emoji}</span>
+                <span>{effect.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Captured 4 Mini Thumbnails & Shutter Button */}

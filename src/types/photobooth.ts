@@ -6,6 +6,22 @@ export type FrameColor = 'black' | 'white' | 'cream' | 'pink' | 'navy';
 
 export type PhotoFilter = 'normal' | 'bw' | 'vintage' | 'warm' | 'cool' | 'soft';
 
+export type FaceEffectId =
+  | 'none'
+  | 'cat'
+  | 'bunny'
+  | 'glasses'
+  | 'crown'
+  | 'hearts'
+  | 'devil'
+  | 'blush';
+
+export interface FaceEffectOption {
+  id: FaceEffectId;
+  label: string;
+  emoji: string;
+}
+
 export interface StickerItem {
   id: string;
   emoji: string;
