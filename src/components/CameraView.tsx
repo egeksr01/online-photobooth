@@ -625,11 +625,6 @@ const captureWithFlash = async (): Promise<string> => {
             }
             const handsToDraw = (hands && hands.length > 0) ? hands : lastHandsRef.current;
 
-            ctx.save();
-            ctx.fillStyle = 'rgba(255,0,0,0.95)';
-            ctx.font = '16px sans-serif';
-            ctx.fillText(`hands: ${hands ? hands.length : (err ? 'ERR' : 'null')} held:${lastHandsRef.current ? 'yes' : 'no'} ready:${isHandModelLoading ? 'loading' : 'ok'}`, 12, 24);
-            ctx.restore();
             if (err) {
               console.error('hand detect error', err);
             }
