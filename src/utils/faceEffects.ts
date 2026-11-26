@@ -125,6 +125,22 @@ export function drawHandHeart(
     const size = Math.max(d * 0.85, destW * 0.04);
     const y = mid.y - size * 0.15;
 
+    // Debug markers to verify landmark mapping
+    ctx.save();
+    ctx.fillStyle = '#00ff00';
+    ctx.beginPath();
+    ctx.arc(thumbTip.x, thumbTip.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0000ff';
+    ctx.beginPath();
+    ctx.arc(idxTip.x, idxTip.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffff00';
+    ctx.beginPath();
+    ctx.arc(mid.x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
     const pulse = 1 + 0.08 * Math.sin(timeMs * 0.01);
     drawHeartShape(ctx, mid.x, y, size * pulse, '#f43f5e', 0, true);
   }
