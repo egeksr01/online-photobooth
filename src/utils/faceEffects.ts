@@ -846,48 +846,86 @@ function drawCrownEffect(
   ctx.translate(eyeCenter.x, eyeCenter.y);
   ctx.rotate(angle);
 
-  const cw = eyeDist * 1.5;
-  const ch = eyeDist * 0.9;
-  const baseY = -foreheadDist * 1.02;
+  const cw = eyeDist * 1.9;
+  const ch = eyeDist * 1.25;
+  const baseY = -foreheadDist * 0.95;
+  const bandH = eyeDist * 0.18;
 
   ctx.shadowColor = 'rgba(245, 158, 11, 0.55)';
   ctx.shadowBlur = eyeDist * 0.2;
 
-  const grad = ctx.createLinearGradient(-cw / 2, baseY - ch, cw / 2, baseY);
-  grad.addColorStop(0, '#fef08a');
-  grad.addColorStop(0.5, '#f59e0b');
-  grad.addColorStop(1, '#fbbf24');
-
-  ctx.fillStyle = grad;
+  // Base golden band
+  const bandGrad = ctx.createLinearGradient(-cw / 2, baseY, cw / 2, baseY + bandH);
+  bandGrad.addColorStop(0, '#fde68a');
+  bandGrad.addColorStop(0.5, '#f59e0b');
+  bandGrad.addColorStop(1, '#fde68a');
+  ctx.fillStyle = bandGrad;
   ctx.strokeStyle = '#fef9c3';
-  ctx.lineWidth = Math.max(2, eyeDist * 0.035);
-
+  ctx.lineWidth = Math.max(2, eyeDist * 0.04);
   ctx.beginPath();
-  ctx.moveTo(-cw / 2, baseY);
-  ctx.lineTo(-cw * 0.58, baseY - ch * 0.74);
-  ctx.lineTo(-cw * 0.24, baseY - ch * 0.38);
-  ctx.lineTo(0, baseY - ch);
-  ctx.lineTo(cw * 0.24, baseY - ch * 0.38);
-  ctx.lineTo(cw * 0.58, baseY - ch * 0.74);
-  ctx.lineTo(cw / 2, baseY);
-  ctx.closePath();
+  ctx.roundRect(-cw / 2, baseY, cw, bandH, eyeDist * 0.06);
   ctx.fill();
   ctx.stroke();
 
-  const jewels = [
-    { x: -cw * 0.28, y: baseY - ch * 0.2, color: '#f43f5e' },
-    { x: 0, y: baseY - ch * 0.34, color: '#38bdf8' },
-    { x: cw * 0.28, y: baseY - ch * 0.2, color: '#f43f5e' },
-  ];
-  jewels.forEach((j) => {
-    ctx.fillStyle = j.color;
+  // Arches rising from base to central peak
+  const archCount = 5;
+  const peakY = baseY - ch;
+  for (let i = 0; i < archCount; i++) {
+    const t = (i / (archCount - 1)) * 2 - 1; // -1..1
+    const baseX = t * (cw / 2 - eyeDist * 0.12);
+    const archPeakY = baseY - ch * (0.55 + 0.45 * (1 - Math.abs(t)));
+    const topX = t * (cw * 0.18);
+
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = Math.max(2.5, eyeDist * 0.05);
     ctx.beginPath();
-    ctx.arc(j.x, j.y, eyeDist * 0.07, 0, Math.PI * 2);
+    ctx.moveTo(baseX, baseY);
+    ctx.quadraticCurveTo(baseX * 0.35, archPeakY - eyeDist * 0.25, topX, peakY + eyeDist * 0.15);
+    ctx.stroke();
+
+    // Jewels on each arch
+    ctx.fillStyle = i === 2 ? '#f43f5e' : (i % 2 === 0 ? '#38bdf8' : '#a855f7');
+    ctx.beginPath();
+    ctx.arc(topX, peakY + eyeDist * 0.15, eyeDist * 0.06, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // Central cross (orb + cross)
+  const crossX = 0;
+  const crossY = peakY - eyeDist * 0.12;
+  ctx.fillStyle = '#fef9c3';
+  ctx.shadowColor = '#f59e0b';
+  ctx.shadowBlur = eyeDist * 0.25;
+  ctx.beginPath();
+  ctx.arc(crossX, crossY, eyeDist * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = Math.max(3, eyeDist * 0.06);
+  ctx.beginPath();
+  ctx.moveTo(crossX, crossY - eyeDist * 0.32);
+  ctx.lineTo(crossX, crossY + eyeDist * 0.32);
+  ctx.moveTo(crossX - eyeDist * 0.22, crossY);
+  ctx.lineTo(crossX + eyeDist * 0.22, crossY);
+  ctx.stroke();
+
+  // Side fleur-de-lis tips
+  [-1, 1].forEach((side) => {
+    const tx = side * (cw / 2 - eyeDist * 0.12);
+    const ty = baseY - ch * 0.72;
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(tx, ty, eyeDist * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fef9c3';
+    ctx.lineWidth = Math.max(1.5, eyeDist * 0.03);
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - eyeDist * 0.18);
+    ctx.lineTo(tx, ty + eyeDist * 0.18);
+    ctx.stroke();
   });
 
   const glint = 0.7 + 0.3 * Math.sin(timeMs * 0.008);
-  drawSparkle(ctx, 0, baseY - ch * 1.06, eyeDist * 0.16 * glint, '#fef9c3');
+  drawSparkle(ctx, 0, peakY - eyeDist * 0.5, eyeDist * 0.2 * glint, '#fef9c3');
 
   ctx.restore();
 }
