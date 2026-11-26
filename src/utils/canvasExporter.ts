@@ -198,7 +198,7 @@ export async function generatePhotoboothCanvas(
     ctx.font = '700 16px "Outfit", sans-serif';
     ctx.textAlign = 'center';
     ctx.letterSpacing = '5px';
-    ctx.fillText('SNAP TOGETHER PHOTOBOOTH', width / 2, totalHeight - 36);
+
 
   } else if (config.layout === 'strip') {
     // 1x4 Vertical Photostrip (Standard high quality 1200 x 3800)
@@ -286,7 +286,7 @@ export async function generatePhotoboothCanvas(
     ctx.font = '700 18px "Outfit", sans-serif';
     ctx.textAlign = 'center';
     ctx.letterSpacing = '5px';
-    ctx.fillText('SNAP TOGETHER PHOTOBOOTH', width / 2, totalHeight - 45);
+
 
   } else {
     // 2x2 Kare Grid Layout (2000 x 2200 px)
@@ -378,7 +378,7 @@ export async function generatePhotoboothCanvas(
     ctx.font = '700 20px "Outfit", sans-serif';
     ctx.textAlign = 'center';
     ctx.letterSpacing = '6px';
-    ctx.fillText('SNAP TOGETHER PHOTOBOOTH', width / 2, totalHeight - 45);
+
   }
 
   // Draw Stickers

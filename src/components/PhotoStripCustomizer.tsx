@@ -391,9 +391,7 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                       ★ {new Date().toLocaleDateString('tr-TR')} • {new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ★
                     </p>
                   )}
-                  <p className={`text-[9px] font-bold tracking-widest pt-2 ${currentTheme.subtext}`}>
-                    SNAP TOGETHER PHOTOBOOTH
-                  </p>
+
                 </div>
 
                 {/* Stickers rendered overlay */}
@@ -475,9 +473,7 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                           ★ {new Date().toLocaleDateString('tr-TR')} • {new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ★
                         </p>
                       )}
-                      <p className={`text-[8px] font-bold tracking-widest pt-1 ${currentTheme.subtext}`}>
-                        SNAP TOGETHER PHOTOBOOTH
-                      </p>
+
                     </div>
                   </div>
 
@@ -555,9 +551,7 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                       ★ {new Date().toLocaleDateString('tr-TR')} • {new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ★
                     </p>
                   )}
-                  <p className={`text-[10px] font-bold tracking-widest pt-2 ${currentTheme.subtext}`}>
-                    SNAP TOGETHER PHOTOBOOTH
-                  </p>
+
                 </div>
 
                 {/* Stickers rendered overlay */}
