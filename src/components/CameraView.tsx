@@ -625,13 +625,7 @@ const captureWithFlash = async (): Promise<string> => {
               }
             }
             const handsToDraw = (hands && hands.length > 0) ? hands : lastHandsRef.current;
-            if (handDebugRef.current) {
-              handDebugRef.current.textContent = `effect:${activeEffect} faceReady:${isFaceModelReady} handReady:${!isHandModelLoading} hands:${hands ? hands.length : 'null'} held:${lastHandsRef.current ? 'yes' : 'no'}${err ? ' ERR' : ''}`;
-            }
-
-            if (err) {
-              console.error('hand detect error', err);
-            }
+            let drawStatus = 'none';
             if (handsToDraw && handsToDraw.length > 0) {
               try {
                 drawHandHeart(
@@ -646,9 +640,18 @@ const captureWithFlash = async (): Promise<string> => {
                   true,
                   timeMs
                 );
-              } catch (e) {
+                drawStatus = 'drawn';
+              } catch (e: any) {
+                drawStatus = 'ERR:' + (e?.message || e);
                 console.error('drawHandHeart error', e);
               }
+            }
+            if (handDebugRef.current) {
+              handDebugRef.current.textContent = `effect:${activeEffect} faceReady:${isFaceModelReady} handReady:${!isHandModelLoading} hands:${hands ? hands.length : 'null'} held:${lastHandsRef.current ? 'yes' : 'no'} draw:${drawStatus}${err ? ' DETECT_ERR' : ''}`;
+            }
+
+            if (err) {
+              console.error('hand detect error', err);
             }
           }
         }
