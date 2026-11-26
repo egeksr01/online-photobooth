@@ -126,7 +126,7 @@ export function drawHandHeart(
 
     // Require a full finger-heart gesture: thumb & index tips close,
     // other fingers folded down.
-    const tipsClose = dist(thumbTip, idxTip) < destW * 0.12;
+    const tipsClose = dist(thumbTip, idxTip) < destW * 0.25;
     const middleFolded = midTip.y > midPip.y;
     const ringFolded = ringTip.y > ringPip.y;
     const pinkyFolded = pinkyTip.y > pinkyPip.y;

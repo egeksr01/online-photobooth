@@ -64,7 +64,6 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const gestureActiveRef = useRef(false);
   const gestureMissRef = useRef(0);
   const flashOverlayRef = useRef<HTMLDivElement>(null);
-  const handDebugRef = useRef<HTMLDivElement>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
@@ -350,12 +349,6 @@ export const CameraView: React.FC<CameraViewProps> = ({
       ctx.drawImage(localVideo, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      ctx.save();
-      ctx.fillStyle = 'red';
-      ctx.font = 'bold 40px sans-serif';
-      ctx.fillText('CAPTURE_TEST', 50, 80);
-      ctx.restore();
-
       if (activeEffectRef.current !== 'none' && localLandmarksRef.current.length > 0) {
         drawFaceEffects(
           ctx,
@@ -398,11 +391,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
           );
         }
 
-        ctx.save();
-        ctx.fillStyle = 'blue';
-        ctx.font = 'bold 30px sans-serif';
-        ctx.fillText(`handCapture: ${handsForCapture ? handsForCapture.length : 'null'} last:${lastHandsRef.current ? lastHandsRef.current.length : 'null'}`, 50, 130);
-        ctx.restore();
+
       }
     }
   } else {
@@ -688,9 +677,6 @@ const captureWithFlash = async (): Promise<string> => {
               }
             }
 
-            if (handDebugRef.current) {
-              handDebugRef.current.textContent = `hands:${hands ? hands.length : 'null'} held:${lastHandsRef.current ? 'yes' : 'no'} gesture:${gestureActiveRef.current ? 'OK' : 'NO'}`;
-            }
 
             if (gestureActiveRef.current && lastHandsRef.current) {
               try {
@@ -728,7 +714,6 @@ const captureWithFlash = async (): Promise<string> => {
         ref={flashOverlayRef}
         className="fixed inset-0 z-[100] bg-white pointer-events-none opacity-0 transition-opacity duration-200"
       />
-      <div ref={handDebugRef} className="absolute top-2 left-2 z-30 bg-black/80 text-white text-xs px-2 py-1 rounded">waiting...</div>
 
       {/* Top Controls Bar */}
       <div className="w-full flex items-center justify-between gap-1.5 mb-3 bg-slate-900/90 backdrop-blur-md p-2 sm:px-4 sm:py-3 rounded-2xl border border-slate-800 shadow-lg">
