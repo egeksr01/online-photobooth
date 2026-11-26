@@ -72,7 +72,11 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
   const { isModelLoading, modelError, isReady: isFaceModelReady, detectForVideo } =
     useFaceLandmarker(activeEffect !== 'none');
-  const { detectForVideo: detectHandsForVideo } = useHandLandmarker(activeEffect === 'hearteyes');
+  const {
+    isModelLoading: isHandModelLoading,
+    modelError: handModelError,
+    detectForVideo: detectHandsForVideo,
+  } = useHandLandmarker(activeEffect === 'hearteyes');
 
   // Capture sequence state
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
@@ -859,10 +863,10 @@ const captureWithFlash = async (): Promise<string> => {
         )}
 
         {/* Face Tracking Model Loading / Error Indicator */}
-        {activeEffect !== 'none' && (isModelLoading || modelError) && (
+        {activeEffect !== 'none' && (isModelLoading || modelError || isHandModelLoading || handModelError) && (
           <div className="absolute top-3 left-3 z-20 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-full text-[11px] font-semibold border border-white/15 shadow-lg flex items-center gap-1.5">
-            {modelError ? (
-              <span className="text-rose-300">{modelError}</span>
+            {modelError || handModelError ? (
+              <span className="text-rose-300">{modelError || handModelError}</span>
             ) : (
               <>
                 <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
