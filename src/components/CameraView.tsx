@@ -606,6 +606,11 @@ const captureWithFlash = async (): Promise<string> => {
           // Hand-gesture heart for the love filter
           if (activeEffect === 'hearteyes') {
             const hands = detectHandsForVideo(video);
+            ctx.save();
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.font = '14px sans-serif';
+            ctx.fillText(`hands: ${hands ? hands.length : 'null'} ready:${isHandModelLoading ? 'loading' : 'ok'}`, 12, 24);
+            ctx.restore();
             if (hands && hands.length > 0) {
               drawHandHeart(
                 ctx,
