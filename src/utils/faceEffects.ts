@@ -108,6 +108,29 @@ export function drawHandHeart(
 ) {
   if (!hands.length || !videoW || !videoH || !destW || !destH) return;
 
+  // Two-hand heart: draw one heart in the gap between both hands
+  if (hands.length >= 2 && hands[0].length >= 21 && hands[1].length >= 21) {
+    const map0 = (idx: number) =>
+      mapLandmarkToCanvas(hands[0][idx], videoW, videoH, destX, destY, destW, destH, mirror);
+    const map1 = (idx: number) =>
+      mapLandmarkToCanvas(hands[1][idx], videoW, videoH, destX, destY, destW, destH, mirror);
+
+    const tips = [map0(4), map0(8), map1(4), map1(8)];
+    const midX = tips.reduce((s, p) => s + p.x, 0) / tips.length;
+    const midY = tips.reduce((s, p) => s + p.y, 0) / tips.length;
+
+    const span = Math.max(
+      dist(map0(4), map1(4)),
+      dist(map0(8), map1(8)),
+      dist(map0(4), map1(8))
+    );
+    const size = Math.max(destW * 0.08, span * 0.35);
+
+    const pulse = 1 + 0.08 * Math.sin(timeMs * 0.01);
+    drawHeartShape(ctx, midX, midY - size * 0.2, size * pulse, '#f43f5e', 0, true);
+    return;
+  }
+
   for (const hand of hands) {
     if (hand.length < 21) continue;
 

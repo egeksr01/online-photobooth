@@ -655,7 +655,9 @@ const captureWithFlash = async (): Promise<string> => {
             }
 
             let gestureOk = false;
-            if (hands && hands.length > 0) {
+            if (hands && hands.length >= 2) {
+              gestureOk = true;
+            } else if (hands && hands.length > 0) {
               const h = hands[0];
               const tipsClose = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y) < 0.15;
               const middleFolded = h[12].y > h[10].y;
