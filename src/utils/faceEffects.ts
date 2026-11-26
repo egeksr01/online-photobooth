@@ -124,7 +124,7 @@ export function drawHandHeart(
       dist(map0(8), map1(8)),
       dist(map0(4), map1(8))
     );
-    const size = Math.max(destW * 0.08, span * 0.35);
+    const size = Math.max(destW * 0.18, span * 0.6);
 
     const pulse = 1 + 0.08 * Math.sin(timeMs * 0.01);
     drawHeartShape(ctx, midX, midY - size * 0.2, size * pulse, '#f43f5e', 0, true);
