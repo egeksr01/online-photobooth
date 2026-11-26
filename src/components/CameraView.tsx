@@ -62,7 +62,6 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const lastHandsRef = useRef<any>(null);
   const missingHandsFramesRef = useRef(0);
   const flashOverlayRef = useRef<HTMLDivElement>(null);
-  const handDebugRef = useRef<HTMLDivElement>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
@@ -609,11 +608,10 @@ const captureWithFlash = async (): Promise<string> => {
           // Hand-gesture heart for the love filter
           if (activeEffect === 'hearteyes') {
             let hands: any = null;
-            let err: any = null;
             try {
               hands = detectHandsForVideo(video);
             } catch (e) {
-              err = e;
+              console.error('hand detect error', e);
             }
             if (hands && hands.length > 0) {
               lastHandsRef.current = hands;
@@ -625,7 +623,6 @@ const captureWithFlash = async (): Promise<string> => {
               }
             }
             const handsToDraw = (hands && hands.length > 0) ? hands : lastHandsRef.current;
-            let drawStatus = 'none';
             if (handsToDraw && handsToDraw.length > 0) {
               try {
                 drawHandHeart(
@@ -640,18 +637,9 @@ const captureWithFlash = async (): Promise<string> => {
                   true,
                   timeMs
                 );
-                drawStatus = 'drawn';
-              } catch (e: any) {
-                drawStatus = 'ERR:' + (e?.message || e);
+              } catch (e) {
                 console.error('drawHandHeart error', e);
               }
-            }
-            if (handDebugRef.current) {
-              handDebugRef.current.textContent = `effect:${activeEffect} faceReady:${isFaceModelReady} handReady:${!isHandModelLoading} hands:${hands ? hands.length : 'null'} held:${lastHandsRef.current ? 'yes' : 'no'} draw:${drawStatus}${err ? ' DETECT_ERR' : ''}`;
-            }
-
-            if (err) {
-              console.error('hand detect error', err);
             }
           }
         }
@@ -671,8 +659,6 @@ const captureWithFlash = async (): Promise<string> => {
         ref={flashOverlayRef}
         className="fixed inset-0 z-[100] bg-white pointer-events-none opacity-0 transition-opacity duration-200"
       />
-      {/* Debug overlay */}
-      <div ref={handDebugRef} className="absolute top-2 left-2 z-30 bg-black/80 text-white text-xs px-2 py-1 rounded">waiting...</div>
 
       {/* Top Controls Bar */}
       <div className="w-full flex items-center justify-between gap-1.5 mb-3 bg-slate-900/90 backdrop-blur-md p-2 sm:px-4 sm:py-3 rounded-2xl border border-slate-800 shadow-lg">
