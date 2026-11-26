@@ -115,25 +115,10 @@ export function drawHandHeart(
       mapLandmarkToCanvas(hand[idx], videoW, videoH, destX, destY, destW, destH, mirror);
 
     const thumbTip = map(4);
-    const thumbIp = map(3);
-    const thumbWrist = map(0);
     const idxTip = map(8);
-    const idxPip = map(6);
-    const midTip = map(12);
-    const midPip = map(10);
-    const ringTip = map(16);
-    const ringPip = map(14);
-    const pinkyTip = map(20);
-    const pinkyPip = map(18);
 
-    // Thumb + index gesture: index extended, other fingers folded, thumb extended
-    const indexExtended = idxTip.y < idxPip.y;
-    const middleFolded = midTip.y > midPip.y;
-    const ringFolded = ringTip.y > ringPip.y;
-    const pinkyFolded = pinkyTip.y > pinkyPip.y;
-    const thumbExtended = dist(thumbTip, thumbWrist) > dist(thumbIp, thumbWrist) * 1.05;
-
-    if (!(indexExtended && middleFolded && ringFolded && pinkyFolded && thumbExtended)) continue;
+    // Draw for any detected hand (debug-friendly): use thumb + index fingertips
+    // (gesture gating removed to ensure the heart reliably appears)
 
     const mid = midpoint(thumbTip, idxTip);
     const d = dist(thumbTip, idxTip);
