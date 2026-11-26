@@ -122,13 +122,12 @@ export function drawHandHeart(
 
     const mid = midpoint(thumbTip, idxTip);
     const d = dist(thumbTip, idxTip);
-    const size = Math.max(d * 0.85, destW * 0.04);
-    const y = mid.y - size * 0.6;
-
-
+    const size = Math.max(d * 0.45, destW * 0.03);
+    const y = mid.y;
+    const angle = Math.atan2(idxTip.y - thumbTip.y, idxTip.x - thumbTip.x);
 
     const pulse = 1 + 0.08 * Math.sin(timeMs * 0.01);
-    drawHeartShape(ctx, mid.x, y, size * pulse, '#f43f5e', 0, true);
+    drawHeartShape(ctx, mid.x, y, size * pulse, '#f43f5e', angle, true);
   }
 }
 
