@@ -57,13 +57,13 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const localLandmarksRef = useRef<FaceLandmark[][]>([]);
+  const flashOverlayRef = useRef<HTMLDivElement>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isMicMuted, setIsMicMuted] = useState<boolean>(false);
   const [isFlashEnabled, setIsFlashEnabled] = useState<boolean>(true);
-  const [isFlashing, setIsFlashing] = useState<boolean>(false);
   const [activeEffect, setActiveEffect] = useState<FaceEffectId>('none');
   const activeEffectRef = useRef<FaceEffectId>('none');
   activeEffectRef.current = activeEffect;
@@ -446,16 +446,26 @@ export const CameraView: React.FC<CameraViewProps> = ({
 
 // Helper that shows flash while capturing
 const captureWithFlash = async (): Promise<string> => {
-  if (isFlashEnabled) {
-    setIsFlashing(true);
-    // Let the UI render the flash overlay before heavy canvas work
-    await new Promise(r => requestAnimationFrame(r));
-    await new Promise(r => setTimeout(r, 150));
+  const el = flashOverlayRef.current;
+  if (isFlashEnabled && el) {
+    // Show the white overlay instantly (no CSS transition delay)
+    el.style.transition = 'none';
+    el.style.opacity = '1';
+    // Force a reflow so the browser commits the style change
+    void el.offsetHeight;
+    // Wait until the browser has actually painted the white frame
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+    // Hold briefly so the light illuminates the subject / auto-exposure adapts
+    await new Promise((r) => setTimeout(r, 150));
   }
   const data = captureFrame();
-  if (isFlashEnabled) {
-    await new Promise(r => setTimeout(r, 100));
-    setIsFlashing(false);
+  if (isFlashEnabled && el) {
+    // Keep the flash visible briefly, then fade it out
+    await new Promise((r) => setTimeout(r, 100));
+    el.style.transition = 'opacity 180ms ease-out';
+    el.style.opacity = '0';
   }
   return data;
 };
@@ -598,9 +608,10 @@ const captureWithFlash = async (): Promise<string> => {
   return (
     <div className="relative w-full max-w-5xl mx-auto px-4 py-4 flex flex-col items-center">
       {/* Blinding Screen Flash Overlay (for dark environment illumination) */}
-      {isFlashing && (
-        <div className="fixed inset-0 z-[100] bg-white pointer-events-none transition-opacity duration-100" />
-      )}
+      <div
+        ref={flashOverlayRef}
+        className="fixed inset-0 z-[100] bg-white pointer-events-none opacity-0 transition-opacity duration-200"
+      />
 
       {/* Top Controls Bar */}
       <div className="w-full flex items-center justify-between gap-1.5 mb-3 bg-slate-900/90 backdrop-blur-md p-2 sm:px-4 sm:py-3 rounded-2xl border border-slate-800 shadow-lg">
