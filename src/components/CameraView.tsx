@@ -62,6 +62,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const lastHandsRef = useRef<any>(null);
   const missingHandsFramesRef = useRef(0);
   const flashOverlayRef = useRef<HTMLDivElement>(null);
+  const handDebugRef = useRef<HTMLDivElement>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
@@ -372,12 +373,13 @@ export const CameraView: React.FC<CameraViewProps> = ({
       // Draw hand heart on captured photo too
       if (activeEffectRef.current === 'hearteyes') {
         let handsForCapture: any = lastHandsRef.current;
-        if (!handsForCapture) {
-          try {
-            handsForCapture = detectHandsForVideo(localVideo);
-          } catch {
-            handsForCapture = null;
+        try {
+          const detected = detectHandsForVideo(localVideo);
+          if (detected && detected.length > 0) {
+            handsForCapture = detected;
           }
+        } catch {
+          // keep cached hands
         }
         if (handsForCapture) {
           drawHandHeart(
@@ -393,6 +395,12 @@ export const CameraView: React.FC<CameraViewProps> = ({
             performance.now()
           );
         }
+
+        ctx.save();
+        ctx.fillStyle = 'blue';
+        ctx.font = 'bold 30px sans-serif';
+        ctx.fillText(`handCapture: ${handsForCapture ? handsForCapture.length : 'null'} last:${lastHandsRef.current ? lastHandsRef.current.length : 'null'}`, 50, 130);
+        ctx.restore();
       }
     }
   } else {
@@ -655,6 +663,20 @@ const captureWithFlash = async (): Promise<string> => {
               }
             }
             const handsToDraw = (hands && hands.length > 0) ? hands : lastHandsRef.current;
+
+            let gestureOk = false;
+            if (hands && hands.length > 0) {
+              const h = hands[0];
+              const tipsClose = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y) < 0.12;
+              const middleFolded = h[12].y > h[10].y;
+              const ringFolded = h[16].y > h[14].y;
+              const pinkyFolded = h[20].y > h[18].y;
+              gestureOk = tipsClose && middleFolded && ringFolded && pinkyFolded;
+            }
+            if (handDebugRef.current) {
+              handDebugRef.current.textContent = `hands:${hands ? hands.length : 'null'} held:${lastHandsRef.current ? 'yes' : 'no'} gesture:${gestureOk ? 'OK' : 'NO'}`;
+            }
+
             if (handsToDraw && handsToDraw.length > 0) {
               try {
                 drawHandHeart(
@@ -691,6 +713,7 @@ const captureWithFlash = async (): Promise<string> => {
         ref={flashOverlayRef}
         className="fixed inset-0 z-[100] bg-white pointer-events-none opacity-0 transition-opacity duration-200"
       />
+      <div ref={handDebugRef} className="absolute top-2 left-2 z-30 bg-black/80 text-white text-xs px-2 py-1 rounded">waiting...</div>
 
       {/* Top Controls Bar */}
       <div className="w-full flex items-center justify-between gap-1.5 mb-3 bg-slate-900/90 backdrop-blur-md p-2 sm:px-4 sm:py-3 rounded-2xl border border-slate-800 shadow-lg">
