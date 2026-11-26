@@ -59,6 +59,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const localLandmarksRef = useRef<FaceLandmark[][]>([]);
+  const lastHandsRef = useRef<any>(null);
+  const missingHandsFramesRef = useRef(0);
   const flashOverlayRef = useRef<HTMLDivElement>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -612,19 +614,30 @@ const captureWithFlash = async (): Promise<string> => {
             } catch (e) {
               err = e;
             }
+            if (hands && hands.length > 0) {
+              lastHandsRef.current = hands;
+              missingHandsFramesRef.current = 0;
+            } else {
+              missingHandsFramesRef.current += 1;
+              if (missingHandsFramesRef.current > 10) {
+                lastHandsRef.current = null;
+              }
+            }
+            const handsToDraw = (hands && hands.length > 0) ? hands : lastHandsRef.current;
+
             ctx.save();
             ctx.fillStyle = 'rgba(255,0,0,0.95)';
             ctx.font = '16px sans-serif';
-            ctx.fillText(`hands: ${hands ? hands.length : (err ? 'ERR' : 'null')} ready:${isHandModelLoading ? 'loading' : 'ok'}`, 12, 24);
+            ctx.fillText(`hands: ${hands ? hands.length : (err ? 'ERR' : 'null')} held:${lastHandsRef.current ? 'yes' : 'no'} ready:${isHandModelLoading ? 'loading' : 'ok'}`, 12, 24);
             ctx.restore();
             if (err) {
               console.error('hand detect error', err);
             }
-            if (hands && hands.length > 0) {
+            if (handsToDraw && handsToDraw.length > 0) {
               try {
                 drawHandHeart(
                   ctx,
-                  hands,
+                  handsToDraw,
                   video.videoWidth,
                   video.videoHeight,
                   0,
