@@ -69,8 +69,8 @@ export class Crown3DRenderer {
     // Main cranium cylinder inside the crown band (blocks back inner wall completely)
     const cylGeo = new THREE.CylinderGeometry(0.495, 0.46, 0.56, 48);
     const cylMesh = new THREE.Mesh(cylGeo, occluderMat);
-    cylMesh.position.set(0, 0.04, -0.05);
-    cylMesh.rotation.x = -0.04;
+    cylMesh.position.set(0, 0.08, -0.05);
+    cylMesh.rotation.x = -0.06;
     cylMesh.renderOrder = 0;
     this.headGroup.add(cylMesh);
 
@@ -78,7 +78,7 @@ export class Crown3DRenderer {
     const domeGeo = new THREE.SphereGeometry(0.495, 32, 20);
     domeGeo.scale(1.0, 0.72, 1.02);
     const domeMesh = new THREE.Mesh(domeGeo, occluderMat);
-    domeMesh.position.set(0, 0.3, -0.05);
+    domeMesh.position.set(0, 0.34, -0.05);
     domeMesh.renderOrder = 0;
     this.headGroup.add(domeMesh);
   }
@@ -89,14 +89,14 @@ export class Crown3DRenderer {
    */
   private buildRoyalCrown() {
     const crownGroup = new THREE.Group();
-    // Seat snugly on the forehead just above the eyebrows
-    crownGroup.position.set(0, 0.13, -0.05);
-    crownGroup.rotation.x = -0.04;
+    // Seat on upper forehead / hairline (well above eyebrows)
+    crownGroup.position.set(0, 0.17, -0.05);
+    crownGroup.rotation.x = -0.06;
 
     const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xd9a838,
-      metalness: 0.88,
-      roughness: 0.22,
+      color: 0xe6b946,
+      metalness: 0.86,
+      roughness: 0.18,
       side: THREE.DoubleSide,
     });
 
@@ -204,8 +204,8 @@ export class Crown3DRenderer {
       peakGroup.rotation.y = theta;
       peakGroup.rotation.x = -0.08;
 
-      const peakH = isFront ? 0.22 : 0.14;
-      const peakW = isFront ? 0.16 : 0.11;
+      const peakH = isFront ? 0.24 : 0.17;
+      const peakW = isFront ? 0.17 : 0.12;
 
       // Triangular gold peak
       const shape = new THREE.Shape();
@@ -242,28 +242,28 @@ export class Crown3DRenderer {
         emerald.renderOrder = 1;
         peakGroup.add(emerald);
 
-        // Fleur-de-lis (3-petal royal crest) on top of front peak
+        // Fleur-de-lis (3-petal royal crest) seamlessly joined to front peak
         const fleurGroup = new THREE.Group();
-        fleurGroup.position.set(0, peakH - 0.01, 0);
+        fleurGroup.position.set(0, peakH - 0.02, 0);
 
-        const centerPetal = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 16), goldMat);
-        centerPetal.scale.set(0.65, 2.1, 0.42);
-        centerPetal.position.y = 0.095;
+        const centerPetal = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 16), goldMat);
+        centerPetal.scale.set(0.65, 2.0, 0.44);
+        centerPetal.position.y = 0.08;
         centerPetal.renderOrder = 1;
         fleurGroup.add(centerPetal);
 
         [-1, 1].forEach((side) => {
-          const sidePetal = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 14), goldMat);
-          sidePetal.scale.set(0.55, 1.55, 0.4);
-          sidePetal.position.set(side * 0.06, 0.045, 0);
-          sidePetal.rotation.z = -side * 0.65;
+          const sidePetal = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 14), goldMat);
+          sidePetal.scale.set(0.55, 1.5, 0.42);
+          sidePetal.position.set(side * 0.048, 0.042, 0);
+          sidePetal.rotation.z = -side * 0.62;
           sidePetal.renderOrder = 1;
           fleurGroup.add(sidePetal);
         });
 
         // Small top ruby at base of fleur-de-lis
-        const topRuby = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 12), rubyMat);
-        topRuby.position.set(0, 0.02, 0.016);
+        const topRuby = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 12), rubyMat);
+        topRuby.position.set(0, 0.018, 0.016);
         topRuby.renderOrder = 1;
         fleurGroup.add(topRuby);
 
@@ -318,9 +318,9 @@ export class Crown3DRenderer {
     const faceRight = map(454);
     const chin = map(152);
 
-    // Horizontal center of head & vertical anchor near forehead/temples
+    // Horizontal center of head & vertical anchor right at upper forehead / hairline
     const headCenterX = (faceLeft.x + faceRight.x) / 2;
-    const headCenterY = forehead.y * 0.78 + chin.y * 0.22;
+    const headCenterY = forehead.y * 0.96 + chin.y * 0.04;
 
     const faceWidthPx = Math.hypot(faceRight.x - faceLeft.x, faceRight.y - faceLeft.y);
 
