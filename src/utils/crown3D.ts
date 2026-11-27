@@ -335,21 +335,20 @@ export class Crown3DRenderer {
     const worldFaceWidth = (faceWidthPx / destW) * worldW;
 
     this.headGroup.position.set(wx, wy, 0);
-    // Scale 3D headGroup so the crown hugs the temples cleanly
-    const scale = worldFaceWidth * 1.02;
-    this.headGroup.scale.set(scale, scale, scale);
 
     // Extract 3D rotation quaternion from MediaPipe's 4x4 transformation matrix
     const targetQuat = new THREE.Quaternion();
+    let yawRad = 0;
     if (matrixData && matrixData.length === 16) {
       const mat = new THREE.Matrix4().fromArray(matrixData);
       const pos = new THREE.Vector3();
       const scl = new THREE.Vector3();
       mat.decompose(pos, targetQuat, scl);
 
+      const euler = new THREE.Euler().setFromQuaternion(targetQuat, 'YXZ');
+      yawRad = euler.y;
       if (mirror) {
         // Mirroring across X axis flips yaw (y) and roll (z)
-        const euler = new THREE.Euler().setFromQuaternion(targetQuat, 'YXZ');
         euler.y = -euler.y;
         euler.z = -euler.z;
         targetQuat.setFromEuler(euler);
@@ -359,6 +358,12 @@ export class Crown3DRenderer {
       const roll = Math.atan2(faceRight.y - faceLeft.y, faceRight.x - faceLeft.x);
       targetQuat.setFromEuler(new THREE.Euler(0, 0, -roll));
     }
+
+    // Compensate for 2D foreshortening when head turns sideways so crown stays wide enough
+    const yawComp = 1 / Math.max(0.72, Math.cos(yawRad));
+    const scale = worldFaceWidth * 1.12 * Math.min(1.22, yawComp);
+    // Slightly deeper front-to-back (Z) to match real oval skull proportions
+    this.headGroup.scale.set(scale, scale, scale * 1.14);
 
     if (!this.hasQuat) {
       this.smoothedQuat.copy(targetQuat);
