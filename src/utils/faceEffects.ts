@@ -270,9 +270,15 @@ export function drawFaceEffects(
         ctx,
         leftEye,
         rightEye,
+        noseTip,
+        faceLeft,
+        faceRight,
+        forehead,
+        chin,
         eyeDist,
+        faceWidth,
+        faceHeight,
         mouthOpenRatio,
-        angle,
         destW,
         destH,
         timeMs
@@ -718,33 +724,50 @@ function drawBlueMonarchButterfly(
 
 /**
  * Glowing Golden-Orange Laser Eyes Beams (matches reference image)
- * Shoots volumetric golden-white beams from both eyes; supercharges when mouth opens!
+ * Aims BOTH beams along the true 3D face look direction (yaw + pitch)
+ * so turning your head left/right/up/down aims both lasers where you're looking!
  */
 function drawLaserEyesEffect(
   ctx: CanvasRenderingContext2D,
   leftEye: { x: number; y: number },
   rightEye: { x: number; y: number },
+  noseTip: { x: number; y: number },
+  faceLeft: { x: number; y: number },
+  faceRight: { x: number; y: number },
+  forehead: { x: number; y: number },
+  chin: { x: number; y: number },
   eyeDist: number,
+  faceWidth: number,
+  faceHeight: number,
   mouthOpenRatio: number,
-  angle: number,
   destW: number,
   destH: number,
   timeMs: number
 ) {
-  const power = mouthOpenRatio > 0.045 ? 1.38 : 1.0;
+  const power = mouthOpenRatio > 0.045 ? 1.35 : 1.0;
   const flicker = 0.94 + 0.06 * Math.sin(timeMs * 0.035);
   const beamLength = Math.hypot(destW, destH) * 1.15;
+
+  // Estimate 3D face forward direction (yaw & pitch) from nose offset relative to face bounds
+  const faceMidX = (faceLeft.x + faceRight.x) / 2;
+  const faceMidY = (forehead.y + chin.y) / 2;
+  const yawOffset = (noseTip.x - faceMidX) / Math.max(1, faceWidth);
+  const pitchOffset = (noseTip.y - faceMidY) / Math.max(1, faceHeight) - 0.05;
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
 
-  // Left eye shoots up-left (-145°), Right eye shoots up-right (-45°)
   const beams = [
-    { eye: leftEye, dirAngle: angle - Math.PI * 0.81 },
-    { eye: rightEye, dirAngle: angle - Math.PI * 0.27 },
+    { eye: leftEye, side: -1 },
+    { eye: rightEye, side: 1 },
   ];
 
-  beams.forEach(({ eye, dirAngle }) => {
+  beams.forEach(({ eye, side }) => {
+    // Combine true 3D face aim (yaw + pitch) with slight perspective spread per eye
+    const vx = yawOffset * 4.2 + side * 0.34;
+    const vy = pitchOffset * 3.6 - 0.38;
+    const dirAngle = Math.atan2(vy, vx);
+
     ctx.save();
     ctx.translate(eye.x, eye.y);
 
@@ -760,25 +783,25 @@ function drawLaserEyesEffect(
     ctx.arc(0, 0, eyeGlowR, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Expanding volumetric laser cone (outer orange aura, mid yellow, white-hot core)
+    // 2. Expanding volumetric laser cone following face aim direction
     ctx.rotate(dirAngle);
 
     const startHalfW = eyeDist * 0.14 * power;
-    const endHalfW = eyeDist * 1.85 * power * flicker;
+    const endHalfW = eyeDist * 1.65 * power * flicker;
 
     // Outer fiery orange bloom cone
     const outerGrad = ctx.createLinearGradient(0, 0, beamLength, 0);
-    outerGrad.addColorStop(0, 'rgba(255, 180, 50, 0.92)');
-    outerGrad.addColorStop(0.4, 'rgba(249, 115, 22, 0.65)');
-    outerGrad.addColorStop(1, 'rgba(234, 88, 12, 0.18)');
+    outerGrad.addColorStop(0, 'rgba(255, 180, 50, 0.88)');
+    outerGrad.addColorStop(0.4, 'rgba(249, 115, 22, 0.6)');
+    outerGrad.addColorStop(1, 'rgba(234, 88, 12, 0.15)');
     ctx.fillStyle = outerGrad;
     ctx.shadowColor = '#f97316';
     ctx.shadowBlur = eyeDist * 0.55;
     ctx.beginPath();
-    ctx.moveTo(0, -startHalfW * 1.5);
-    ctx.lineTo(beamLength, -endHalfW * 1.45);
-    ctx.lineTo(beamLength, endHalfW * 1.45);
-    ctx.lineTo(0, startHalfW * 1.5);
+    ctx.moveTo(0, -startHalfW * 1.45);
+    ctx.lineTo(beamLength, -endHalfW * 1.4);
+    ctx.lineTo(beamLength, endHalfW * 1.4);
+    ctx.lineTo(0, startHalfW * 1.45);
     ctx.closePath();
     ctx.fill();
 
@@ -786,15 +809,15 @@ function drawLaserEyesEffect(
     const midGrad = ctx.createLinearGradient(0, 0, beamLength, 0);
     midGrad.addColorStop(0, 'rgba(255, 250, 180, 1)');
     midGrad.addColorStop(0.5, 'rgba(253, 224, 71, 0.85)');
-    midGrad.addColorStop(1, 'rgba(250, 204, 21, 0.35)');
+    midGrad.addColorStop(1, 'rgba(250, 204, 21, 0.32)');
     ctx.fillStyle = midGrad;
     ctx.shadowColor = '#fde047';
     ctx.shadowBlur = eyeDist * 0.3;
     ctx.beginPath();
-    ctx.moveTo(0, -startHalfW * 0.95);
-    ctx.lineTo(beamLength, -endHalfW * 0.9);
-    ctx.lineTo(beamLength, endHalfW * 0.9);
-    ctx.lineTo(0, startHalfW * 0.95);
+    ctx.moveTo(0, -startHalfW * 0.92);
+    ctx.lineTo(beamLength, -endHalfW * 0.86);
+    ctx.lineTo(beamLength, endHalfW * 0.86);
+    ctx.lineTo(0, startHalfW * 0.92);
     ctx.closePath();
     ctx.fill();
 
@@ -802,14 +825,14 @@ function drawLaserEyesEffect(
     const coreGrad = ctx.createLinearGradient(0, 0, beamLength, 0);
     coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
     coreGrad.addColorStop(0.65, 'rgba(255, 255, 240, 0.92)');
-    coreGrad.addColorStop(1, 'rgba(255, 255, 220, 0.45)');
+    coreGrad.addColorStop(1, 'rgba(255, 255, 220, 0.42)');
     ctx.fillStyle = coreGrad;
     ctx.shadowBlur = eyeDist * 0.15;
     ctx.beginPath();
-    ctx.moveTo(0, -startHalfW * 0.48);
-    ctx.lineTo(beamLength, -endHalfW * 0.48);
-    ctx.lineTo(beamLength, endHalfW * 0.48);
-    ctx.lineTo(0, startHalfW * 0.48);
+    ctx.moveTo(0, -startHalfW * 0.46);
+    ctx.lineTo(beamLength, -endHalfW * 0.46);
+    ctx.lineTo(beamLength, endHalfW * 0.46);
+    ctx.lineTo(0, startHalfW * 0.46);
     ctx.closePath();
     ctx.fill();
 
