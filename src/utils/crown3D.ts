@@ -57,7 +57,8 @@ export class Crown3DRenderer {
 
   /**
    * Invisible 3D head volume that writes to depth buffer only.
-   * Hides the back/interior of the crown when the user turns their head.
+   * Matches the crown's inner radius so the back/interior of the crown is
+   * cleanly occluded by the user's real head and hair.
    */
   private buildHeadOccluder() {
     const occluderMat = new THREE.MeshBasicMaterial({
@@ -65,13 +66,21 @@ export class Crown3DRenderer {
       depthWrite: true,
     });
 
-    // Cranium ellipsoid positioned inside/below the crown
-    const headGeo = new THREE.SphereGeometry(0.47, 32, 24);
-    headGeo.scale(0.92, 1.18, 1.05);
-    const headMesh = new THREE.Mesh(headGeo, occluderMat);
-    headMesh.position.set(0, -0.14, -0.06);
-    headMesh.renderOrder = 0;
-    this.headGroup.add(headMesh);
+    // Main cranium cylinder inside the crown band (blocks back inner wall completely)
+    const cylGeo = new THREE.CylinderGeometry(0.495, 0.46, 0.56, 48);
+    const cylMesh = new THREE.Mesh(cylGeo, occluderMat);
+    cylMesh.position.set(0, 0.04, -0.05);
+    cylMesh.rotation.x = -0.04;
+    cylMesh.renderOrder = 0;
+    this.headGroup.add(cylMesh);
+
+    // Top skull dome so hair above the band occludes the rear peaks
+    const domeGeo = new THREE.SphereGeometry(0.495, 32, 20);
+    domeGeo.scale(1.0, 0.72, 1.02);
+    const domeMesh = new THREE.Mesh(domeGeo, occluderMat);
+    domeMesh.position.set(0, 0.3, -0.05);
+    domeMesh.renderOrder = 0;
+    this.headGroup.add(domeMesh);
   }
 
   /**
@@ -80,9 +89,9 @@ export class Crown3DRenderer {
    */
   private buildRoyalCrown() {
     const crownGroup = new THREE.Group();
-    // Anchor slightly above forehead center & tilted slightly back like a real crown
-    crownGroup.position.set(0, 0.24, -0.05);
-    crownGroup.rotation.x = -0.14;
+    // Seat snugly on the forehead just above the eyebrows
+    crownGroup.position.set(0, 0.13, -0.05);
+    crownGroup.rotation.x = -0.04;
 
     const goldMat = new THREE.MeshStandardMaterial({
       color: 0xd9a838,
@@ -326,8 +335,8 @@ export class Crown3DRenderer {
     const worldFaceWidth = (faceWidthPx / destW) * worldW;
 
     this.headGroup.position.set(wx, wy, 0);
-    // Scale 3D headGroup so the crown (radius ~0.51, diameter ~1.02) fits the tracked face width
-    const scale = worldFaceWidth * 1.06;
+    // Scale 3D headGroup so the crown hugs the temples cleanly
+    const scale = worldFaceWidth * 1.02;
     this.headGroup.scale.set(scale, scale, scale);
 
     // Extract 3D rotation quaternion from MediaPipe's 4x4 transformation matrix
