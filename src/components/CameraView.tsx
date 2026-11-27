@@ -13,7 +13,7 @@ import confetti from 'canvas-confetti';
 import { playCountdownBeep, playShutterSound } from '../utils/soundEffects';
 import { useFaceLandmarker } from '../hooks/useFaceLandmarker';
 import { useHandLandmarker } from '../hooks/useHandLandmarker';
-import { Crown3DRenderer } from '../utils/crown3D';
+import { AR3DRenderer, is3DEffect } from '../utils/ar3D';
 import {
   FACE_EFFECTS,
   drawFaceEffects,
@@ -61,7 +61,7 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
   const localLandmarksRef = useRef<FaceLandmark[][]>([]);
   const localMatricesRef = useRef<Float32Array[]>([]);
-  const crown3DRef = useRef<Crown3DRenderer | null>(null);
+  const ar3DRef = useRef<AR3DRenderer | null>(null);
   const lastHandsRef = useRef<any>(null);
   const missingHandsFramesRef = useRef(0);
   const gestureActiveRef = useRef(false);
@@ -353,21 +353,23 @@ export const CameraView: React.FC<CameraViewProps> = ({
       ctx.restore();
 
       if (activeEffectRef.current !== 'none' && localLandmarksRef.current.length > 0) {
-        if (activeEffectRef.current === 'crown') {
-          if (!crown3DRef.current) {
-            crown3DRef.current = new Crown3DRenderer();
+        if (is3DEffect(activeEffectRef.current)) {
+          if (!ar3DRef.current) {
+            ar3DRef.current = new AR3DRenderer();
           }
-          const crownCanvas = crown3DRef.current.render(
+          const arCanvas = ar3DRef.current.render(
+            activeEffectRef.current,
             localLandmarksRef.current[0],
             localMatricesRef.current[0] || null,
             localVideo.videoWidth,
             localVideo.videoHeight,
             canvas.width,
             canvas.height,
-            true
+            true,
+            performance.now()
           );
-          if (crownCanvas) {
-            ctx.drawImage(crownCanvas, 0, 0, canvas.width, canvas.height);
+          if (arCanvas) {
+            ctx.drawImage(arCanvas, 0, 0, canvas.width, canvas.height);
           }
         } else {
           drawFaceEffects(
@@ -448,21 +450,23 @@ export const CameraView: React.FC<CameraViewProps> = ({
       ctx.restore();
 
       if (activeEffectRef.current !== 'none' && localLandmarksRef.current.length > 0) {
-        if (activeEffectRef.current === 'crown') {
-          if (!crown3DRef.current) {
-            crown3DRef.current = new Crown3DRenderer();
+        if (is3DEffect(activeEffectRef.current)) {
+          if (!ar3DRef.current) {
+            ar3DRef.current = new AR3DRenderer();
           }
-          const crownCanvas = crown3DRef.current.render(
+          const arCanvas = ar3DRef.current.render(
+            activeEffectRef.current,
             localLandmarksRef.current[0],
             localMatricesRef.current[0] || null,
             localVideo.videoWidth,
             localVideo.videoHeight,
             halfWidth,
             canvas.height,
-            true
+            true,
+            performance.now()
           );
-          if (crownCanvas) {
-            ctx.drawImage(crownCanvas, 0, 0, halfWidth, canvas.height);
+          if (arCanvas) {
+            ctx.drawImage(arCanvas, 0, 0, halfWidth, canvas.height);
           }
         } else {
           drawFaceEffects(
@@ -662,21 +666,23 @@ const captureWithFlash = async (): Promise<string> => {
           }
 
           if (localLandmarksRef.current.length > 0) {
-            if (activeEffect === 'crown') {
-              if (!crown3DRef.current) {
-                crown3DRef.current = new Crown3DRenderer();
+            if (is3DEffect(activeEffect)) {
+              if (!ar3DRef.current) {
+                ar3DRef.current = new AR3DRenderer();
               }
-              const crownCanvas = crown3DRef.current.render(
+              const arCanvas = ar3DRef.current.render(
+                activeEffect,
                 localLandmarksRef.current[0],
                 localMatricesRef.current[0] || null,
                 video.videoWidth,
                 video.videoHeight,
                 canvas.width,
                 canvas.height,
-                true
+                true,
+                timeMs
               );
-              if (crownCanvas) {
-                ctx.drawImage(crownCanvas, 0, 0, canvas.width, canvas.height);
+              if (arCanvas) {
+                ctx.drawImage(arCanvas, 0, 0, canvas.width, canvas.height);
               }
             } else {
               drawFaceEffects(
@@ -771,9 +777,9 @@ const captureWithFlash = async (): Promise<string> => {
   // Clean up Three.js WebGL context on unmount
   useEffect(() => {
     return () => {
-      if (crown3DRef.current) {
-        crown3DRef.current.dispose();
-        crown3DRef.current = null;
+      if (ar3DRef.current) {
+        ar3DRef.current.dispose();
+        ar3DRef.current = null;
       }
     };
   }, []);
