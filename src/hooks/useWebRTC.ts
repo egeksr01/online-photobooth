@@ -168,6 +168,20 @@ export function useWebRTC(localStream: MediaStream | null) {
     }
   }, [localStream, remotePeerId, isConnected]);
 
+  // Replace only the outgoing video track (e.g., to stream AR-composited canvas to peer)
+  const replaceVideoTrack = useCallback((newVideoTrack: MediaStreamTrack | null) => {
+    if (!newVideoTrack || !mediaConnRef.current) return;
+    const pc = (mediaConnRef.current as unknown as { peerConnection?: RTCPeerConnection })
+      .peerConnection;
+    if (!pc) return;
+    const videoSender = pc.getSenders().find((s) => s.track?.kind === 'video');
+    if (videoSender) {
+      videoSender.replaceTrack(newVideoTrack).catch((err) => {
+        console.warn('replaceVideoTrack error:', err);
+      });
+    }
+  }, []);
+
   // Clean up
   useEffect(() => {
     return () => {
@@ -189,5 +203,6 @@ export function useWebRTC(localStream: MediaStream | null) {
     joinRoom,
     sendMessage,
     onMessage,
+    replaceVideoTrack,
   };
 }

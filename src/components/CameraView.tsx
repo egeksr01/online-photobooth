@@ -22,7 +22,7 @@ import {
   smoothLandmarks,
   type FaceLandmark,
 } from '../utils/faceEffects';
-import type { PhotoboothMode, FaceEffectId } from '../types/photobooth';
+import type { PhotoboothMode, FaceEffectId, WebRTCMessage } from '../types/photobooth';
 
 interface CameraViewProps {
   mode: PhotoboothMode;
@@ -32,12 +32,11 @@ interface CameraViewProps {
   remoteStream: MediaStream | null;
   onPhotosComplete: (photos: string[]) => void;
   onTriggerCaptureBroadcast?: () => void;
-  externalCaptureTrigger?: number; // timestamp trigger from peer
   onLocalStreamChange?: (stream: MediaStream | null) => void;
-  // New optional props used by App
   isHost?: boolean;
-  onSendMessage?: (msg: any) => void;
-  incomingShot?: { photo: string; shotIndex: number } | null;
+  onSendMessage?: (msg: WebRTCMessage) => void;
+  onReplaceVideoTrack?: (track: MediaStreamTrack | null) => void;
+  incomingSyncMsg?: { msg: WebRTCMessage; seq: number } | null;
   existingPhotos?: string[];
   retakeHalf?: 'all' | 'first' | 'second' | null;
 }
@@ -51,16 +50,18 @@ export const CameraView: React.FC<CameraViewProps> = ({
   remoteStream,
   onPhotosComplete,
   onTriggerCaptureBroadcast,
-  externalCaptureTrigger,
   onLocalStreamChange,
   isHost: _isHost,
-  onSendMessage: _onSendMessage,
-  incomingShot: _incomingShot,
+  onSendMessage,
+  onReplaceVideoTrack,
+  incomingSyncMsg,
   existingPhotos = [],
   retakeHalf = null,
 }: CameraViewProps) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const localOverlayRef = useRef<HTMLCanvasElement>(null);
+  const webrtcCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const webrtcStreamRef = useRef<MediaStream | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -593,16 +594,29 @@ const captureWithFlash = async (): Promise<string> => {
         const shotNumber = i + 1;
         setCurrentShot(shotNumber);
         const halfLabel = shotNumber <= 4 ? '1. Yarı' : '2. Yarı';
-        setStatusMessage(`${halfLabel} • Poz ${shotNumber}/8 hazırlanıyor...`);
+        const prepStatus = `${halfLabel} • Poz ${shotNumber}/8 hazırlanıyor...`;
+        setStatusMessage(prepStatus);
 
-        // 3-2-1 Countdown
+        // 3-2-1 Synchronized Countdown (Master broadcasts every tick to peer)
         for (let c = 3; c >= 1; c--) {
           setCountdown(c);
           playCountdownBeep(c === 1);
+          if (isDuoConnected && onSendMessage) {
+            onSendMessage({
+              type: 'COUNTDOWN_TICK',
+              count: c,
+              shotIndex: shotNumber,
+              status: prepStatus,
+            });
+          }
           await delay(850);
         }
 
         setCountdown(null);
+        if (isDuoConnected && onSendMessage) {
+          onSendMessage({ type: 'COUNTDOWN_TICK', count: null, shotIndex: shotNumber });
+          onSendMessage({ type: 'FLASH_TRIGGER', shotIndex: shotNumber });
+        }
 
         // Flash + Capture
         playShutterSound();
@@ -610,15 +624,26 @@ const captureWithFlash = async (): Promise<string> => {
         slots[i] = photoData;
         setCapturedPhotos([...slots]);
 
+        if (isDuoConnected && onSendMessage) {
+          onSendMessage({ type: 'SHOT_TAKEN', photo: photoData, shotIndex: i });
+        }
+
         // Pause between shots
         if (i < endIdx) {
-          if (target === 'all' && i === 3) {
-            setStatusMessage('1. Yarı bitti! 2. Yarı başlıyor (5–8)...');
-            await delay(2400);
-          } else {
-            setStatusMessage(`Harika! Sıradaki poz (${shotNumber + 1}/8) için hazırlan...`);
-            await delay(1900);
+          const pauseMsg =
+            target === 'all' && i === 3
+              ? '1. Yarı bitti! 2. Yarı başlıyor (5–8)...'
+              : `Harika! Sıradaki poz (${shotNumber + 1}/8) için hazırlan...`;
+          setStatusMessage(pauseMsg);
+          if (isDuoConnected && onSendMessage) {
+            onSendMessage({
+              type: 'COUNTDOWN_TICK',
+              count: null,
+              shotIndex: shotNumber + 1,
+              status: pauseMsg,
+            });
           }
+          await delay(target === 'all' && i === 3 ? 2400 : 1900);
         }
       }
 
@@ -633,15 +658,83 @@ const captureWithFlash = async (): Promise<string> => {
       setIsCapturing(false);
       onPhotosComplete(slots.filter(Boolean));
     },
-    [isCapturing, isFlashEnabled, mode, isDuoConnected, capturedPhotos, onPhotosComplete, onTriggerCaptureBroadcast]
+    [
+      isCapturing,
+      isFlashEnabled,
+      mode,
+      isDuoConnected,
+      capturedPhotos,
+      onPhotosComplete,
+      onTriggerCaptureBroadcast,
+      onSendMessage,
+    ]
   );
 
-  // Listen to external capture trigger from remote peer
+  // Slave-side synchronized listener: follows Master's exact countdown, flash & shot updates
   useEffect(() => {
-    if (externalCaptureTrigger && !isCapturing) {
-      startCaptureSequence('all');
+    if (!incomingSyncMsg) return;
+    const { msg } = incomingSyncMsg;
+
+    if (msg.type === 'START_CAPTURE') {
+      setIsCapturing(true);
+      setStatusMessage('Arkadaşın çekimi başlattı...');
+    } else if (msg.type === 'COUNTDOWN_TICK') {
+      setIsCapturing(true);
+      setCurrentShot(msg.shotIndex);
+      setCountdown(msg.count);
+      if (msg.status) setStatusMessage(msg.status);
+      if (msg.count !== null) {
+        playCountdownBeep(msg.count === 1);
+      }
+    } else if (msg.type === 'FLASH_TRIGGER') {
+      setCountdown(null);
+      playShutterSound();
+      if (isFlashEnabled && flashOverlayRef.current) {
+        flashOverlayRef.current.style.transition = 'none';
+        flashOverlayRef.current.style.opacity = '1';
+        setTimeout(() => {
+          if (flashOverlayRef.current) {
+            flashOverlayRef.current.style.transition = 'opacity 180ms ease-out';
+            flashOverlayRef.current.style.opacity = '0';
+          }
+        }, 240);
+      }
+    } else if (msg.type === 'SHOT_TAKEN') {
+      setCapturedPhotos((prev) => {
+        const next = Array.from({ length: 8 }, (_, idx) => prev[idx] || '');
+        if (msg.shotIndex >= 0 && msg.shotIndex < 8) {
+          next[msg.shotIndex] = msg.photo;
+        }
+        return next;
+      });
     }
-  }, [externalCaptureTrigger]);
+  }, [incomingSyncMsg, isFlashEnabled]);
+
+  // Swap outgoing WebRTC video track between raw camera and AR-composited canvas in Duo mode
+  useEffect(() => {
+    if (mode !== 'duo' || !isDuoConnected || !onReplaceVideoTrack) return;
+
+    if (activeEffect !== 'none') {
+      if (!webrtcCanvasRef.current) {
+        const c = document.createElement('canvas');
+        c.width = 640;
+        c.height = 480;
+        webrtcCanvasRef.current = c;
+      }
+      if (!webrtcStreamRef.current) {
+        webrtcStreamRef.current = webrtcCanvasRef.current.captureStream(30);
+      }
+      const arTrack = webrtcStreamRef.current.getVideoTracks()[0];
+      if (arTrack) {
+        onReplaceVideoTrack(arTrack);
+      }
+    } else {
+      const rawTrack = streamRef.current?.getVideoTracks()[0] || null;
+      if (rawTrack) {
+        onReplaceVideoTrack(rawTrack);
+      }
+    }
+  }, [mode, isDuoConnected, activeEffect, onReplaceVideoTrack]);
 
   // Real-time face tracking & AR overlay loop
   useEffect(() => {
@@ -788,6 +881,85 @@ const captureWithFlash = async (): Promise<string> => {
                 );
               } catch (e) {
                 console.error('drawHandHeart error', e);
+              }
+            }
+          }
+
+          // Composite AR effect onto outgoing WebRTC canvas in Duo mode so peer sees your effect live!
+          if (mode === 'duo' && isDuoConnected && webrtcCanvasRef.current) {
+            const wc = webrtcCanvasRef.current;
+            const wctx = wc.getContext('2d');
+            if (wctx) {
+              const vRatio = video.videoWidth / video.videoHeight;
+              const cRatio = wc.width / wc.height;
+              let sWidth = video.videoWidth;
+              let sHeight = video.videoHeight;
+              let sx = 0;
+              let sy = 0;
+              if (vRatio > cRatio) {
+                sWidth = video.videoHeight * cRatio;
+                sx = (video.videoWidth - sWidth) / 2;
+              } else {
+                sHeight = video.videoWidth / cRatio;
+                sy = (video.videoHeight - sHeight) / 2;
+              }
+
+              // Draw unmirrored video + unmirrored AR effect (peer applies scaleX(-1) on remoteVideo)
+              wctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, wc.width, wc.height);
+
+              if (localLandmarksRef.current.length > 0) {
+                if (is3DEffect(activeEffect)) {
+                  if (!ar3DRef.current) {
+                    ar3DRef.current = new AR3DRenderer();
+                  }
+                  const arCanvas = ar3DRef.current.render(
+                    activeEffect,
+                    localLandmarksRef.current[0],
+                    localMatricesRef.current[0] || null,
+                    video.videoWidth,
+                    video.videoHeight,
+                    wc.width,
+                    wc.height,
+                    false,
+                    timeMs
+                  );
+                  if (arCanvas) {
+                    wctx.drawImage(arCanvas, 0, 0, wc.width, wc.height);
+                  }
+                } else {
+                  drawFaceEffects(
+                    wctx,
+                    localLandmarksRef.current,
+                    activeEffect,
+                    video.videoWidth,
+                    video.videoHeight,
+                    0,
+                    0,
+                    wc.width,
+                    wc.height,
+                    false,
+                    timeMs
+                  );
+                }
+              }
+
+              if (activeEffect === 'hearteyes' && gestureActiveRef.current && lastHandsRef.current) {
+                try {
+                  drawHandHeart(
+                    wctx,
+                    lastHandsRef.current,
+                    video.videoWidth,
+                    video.videoHeight,
+                    0,
+                    0,
+                    wc.width,
+                    wc.height,
+                    false,
+                    timeMs
+                  );
+                } catch {
+                  // ignore
+                }
               }
             }
           }

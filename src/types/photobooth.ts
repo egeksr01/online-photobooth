@@ -44,8 +44,8 @@ export interface PhotoboothConfig {
 export type WebRTCMessage =
   | { type: 'READY'; peerId: string }
   | { type: 'START_CAPTURE' }
-  | { type: 'COUNTDOWN_TICK'; count: number; shotIndex: number }
-  | { type: 'FLASH_TRIGGER' }
+  | { type: 'COUNTDOWN_TICK'; count: number | null; shotIndex: number; status?: string }
+  | { type: 'FLASH_TRIGGER'; shotIndex?: number }
   | { type: 'SHOT_TAKEN'; photo: string; shotIndex: number }
   | { type: 'PHOTOS_SYNC'; photos: string[] }
   | { type: 'CANCEL_CAPTURE' }

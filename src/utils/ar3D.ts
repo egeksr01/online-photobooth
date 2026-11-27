@@ -5,7 +5,7 @@ import type { FaceEffectId } from '../types/photobooth';
 export type AR3DEffectId = Exclude<FaceEffectId, 'none' | 'hearteyes'>;
 
 export function is3DEffect(id: FaceEffectId): id is AR3DEffectId {
-  return id === 'crown';
+  return id === 'crown' || id === 'cat';
 }
 
 /**
@@ -450,73 +450,58 @@ export class AR3DRenderer {
 
   private buildCat(): THREE.Group {
     const group = new THREE.Group();
+    // Centered lower & larger so it completely covers chin, jaw, cheeks, and forehead in 3D
+    group.position.set(0, -0.26, 0.08);
 
-    const outerEarMat = new THREE.MeshStandardMaterial({
-      color: 0x1f2937,
-      metalness: 0.2,
-      roughness: 0.55,
-    });
-    const innerEarMat = new THREE.MeshStandardMaterial({
-      color: 0xfda4af,
-      emissive: 0x4c0519,
-      roughness: 0.4,
-    });
+    // Load photorealistic transparent cat head texture
+    const loader = new THREE.TextureLoader();
+    const catTex = loader.load('/filters/cat-mask.png');
+    catTex.colorSpace = THREE.SRGBColorSpace;
+    catTex.minFilter = THREE.LinearFilter;
+    catTex.magFilter = THREE.LinearFilter;
 
-    // 3D Sculpted Cat Ears
-    [-1, 1].forEach((side) => {
-      const earGroup = new THREE.Group();
-      earGroup.position.set(side * 0.34, 0.34, 0.02);
-      earGroup.rotation.z = -side * 0.28;
-      earGroup.rotation.y = side * 0.18;
+    // 3D curved plush dome geometry so the cat face bends & turns naturally in 3D with yaw/pitch
+    const size = 1.92;
+    const domeGeo = new THREE.PlaneGeometry(size, size, 28, 28);
+    const posAttr = domeGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const y = posAttr.getY(i);
+      const nx = x / (size * 0.5);
+      const ny = y / (size * 0.5);
+      const rSq = Math.min(1.0, nx * nx * 0.72 + ny * ny * 0.65);
+      const zCurve = Math.cos(Math.sqrt(rSq) * (Math.PI * 0.48)) * 0.36;
+      posAttr.setZ(i, zCurve);
+    }
+    domeGeo.computeVertexNormals();
 
-      const outerGeo = new THREE.ConeGeometry(0.18, 0.38, 4);
-      outerGeo.rotateY(Math.PI / 4);
-      outerGeo.scale(1.0, 1.0, 0.55);
-      const outer = new THREE.Mesh(outerGeo, outerEarMat);
-      outer.renderOrder = 1;
-      earGroup.add(outer);
-
-      const innerGeo = new THREE.ConeGeometry(0.11, 0.26, 4);
-      innerGeo.rotateY(Math.PI / 4);
-      innerGeo.scale(1.0, 1.0, 0.4);
-      const inner = new THREE.Mesh(innerGeo, innerEarMat);
-      inner.position.set(0, -0.02, 0.045);
-      inner.renderOrder = 1;
-      earGroup.add(inner);
-
-      group.add(earGroup);
+    const catMat = new THREE.MeshBasicMaterial({
+      map: catTex,
+      transparent: true,
+      alphaTest: 0.04,
+      side: THREE.DoubleSide,
     });
 
-    // 3D Cute Pink Cat Nose
+    const catFrontMesh = new THREE.Mesh(domeGeo, catMat);
+    catFrontMesh.renderOrder = 2;
+    group.add(catFrontMesh);
+
+    // Soft plush 3D backing volume behind the cat mask so side-turns look 3D & solid
+    const backGeo = new THREE.SphereGeometry(0.66, 28, 22);
+    backGeo.scale(1.06, 0.96, 0.85);
+    const backMat = new THREE.MeshStandardMaterial({
+      color: 0xc2b6a6,
+      roughness: 0.85,
+      metalness: 0.02,
+    });
+    const backMesh = new THREE.Mesh(backGeo, backMat);
+    backMesh.position.set(0, -0.06, -0.26);
+    backMesh.renderOrder = 1;
+    group.add(backMesh);
+
+    // Keep unused refs initialized cleanly
     this.catNose = new THREE.Group();
-    const noseMat = new THREE.MeshStandardMaterial({
-      color: 0xfb7185,
-      roughness: 0.25,
-      metalness: 0.1,
-    });
-    const noseGeo = new THREE.SphereGeometry(0.058, 16, 16);
-    noseGeo.scale(1.25, 0.85, 0.75);
-    const noseMesh = new THREE.Mesh(noseGeo, noseMat);
-    noseMesh.renderOrder = 1;
-    this.catNose.add(noseMesh);
-    group.add(this.catNose);
-
-    // 3D Curved Whiskers
     this.catWhiskers = new THREE.Group();
-    const whiskerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-    [-1, 1].forEach((side) => {
-      [-1, 0, 1].forEach((row) => {
-        const wGeo = new THREE.CylinderGeometry(0.005, 0.002, 0.34, 8);
-        wGeo.rotateZ(Math.PI / 2);
-        const wMesh = new THREE.Mesh(wGeo, whiskerMat);
-        wMesh.position.set(side * 0.28, row * 0.038, 0.02);
-        wMesh.rotation.z = side * row * 0.18;
-        wMesh.rotation.y = -side * 0.25;
-        wMesh.renderOrder = 1;
-        this.catWhiskers.add(wMesh);
-      });
-    });
-    group.add(this.catWhiskers);
 
     return group;
   }

@@ -14,9 +14,8 @@ export function App() {
   const [isDuoModalOpen, setIsDuoModalOpen] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [retakeHalf, setRetakeHalf] = useState<RetakeHalf>(null);
-  const [externalCaptureTrigger, setExternalCaptureTrigger] = useState<number>(0);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [incomingShot, setIncomingShot] = useState<{ photo: string; shotIndex: number } | null>(null);
+  const [incomingSyncMsg, setIncomingSyncMsg] = useState<{ msg: WebRTCMessage; seq: number } | null>(null);
 
   // WebRTC hook
   const {
@@ -30,19 +29,23 @@ export function App() {
     joinRoom,
     sendMessage,
     onMessage,
+    replaceVideoTrack,
   } = useWebRTC(localStream);
 
   // Handle incoming WebRTC messages from peer
   useEffect(() => {
     onMessage((msg: WebRTCMessage) => {
-      if (msg.type === 'START_CAPTURE') {
-        setExternalCaptureTrigger(Date.now());
-      } else if (msg.type === 'SHOT_TAKEN') {
-        setIncomingShot({ photo: msg.photo, shotIndex: msg.shotIndex });
-      } else if (msg.type === 'PHOTOS_SYNC') {
+      if (msg.type === 'PHOTOS_SYNC') {
         setPhotos(msg.photos);
         setRetakeHalf(null);
         setScreen('customizer');
+      } else if (
+        msg.type === 'START_CAPTURE' ||
+        msg.type === 'COUNTDOWN_TICK' ||
+        msg.type === 'FLASH_TRIGGER' ||
+        msg.type === 'SHOT_TAKEN'
+      ) {
+        setIncomingSyncMsg({ msg, seq: Date.now() + Math.random() });
       }
     });
   }, [onMessage]);
@@ -188,10 +191,10 @@ export function App() {
             retakeHalf={retakeHalf}
             onPhotosComplete={handlePhotosComplete}
             onTriggerCaptureBroadcast={handleTriggerCaptureBroadcast}
-            externalCaptureTrigger={externalCaptureTrigger}
             onLocalStreamChange={setLocalStream}
             onSendMessage={sendMessage}
-            incomingShot={incomingShot}
+            onReplaceVideoTrack={replaceVideoTrack}
+            incomingSyncMsg={incomingSyncMsg}
           />
         ) : (
           <PhotoStripCustomizer
