@@ -292,7 +292,7 @@ export function drawFaceEffects(
         timeMs
       );
     } else if (effectId === 'glasses') {
-      drawSunglasses(ctx, eyeCenter, faceWidth, eyeDist, angle);
+      drawSunglasses(ctx, eyeCenter, faceLeft, faceRight, faceWidth, eyeDist, angle);
     } else if (effectId === 'crown') {
       drawCrownEffect(ctx, eyeCenter, eyeDist, foreheadDist, angle, timeMs);
     } else if (effectId === 'devil') {
@@ -717,240 +717,47 @@ function drawBlueMonarchButterfly(
   ctx.restore();
 }
 
+let cachedCatMaskImg: HTMLImageElement | null = null;
+let catMaskLoaded = false;
+
+function getCatMaskImage(): HTMLImageElement | null {
+  if (typeof window === 'undefined') return null;
+  if (!cachedCatMaskImg) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      catMaskLoaded = true;
+    };
+    img.src = '/filters/cat-mask.png';
+    cachedCatMaskImg = img;
+  }
+  return catMaskLoaded ? cachedCatMaskImg : null;
+}
+
 /**
- * Cute Fluffy Tabby Cat Head Mask + Pink Flower Sprout (matches reference image)
+ * Photorealistic Fluffy Tabby Cat Head Mask + Pink Flower Sprout (matches reference image)
  */
 function drawCatEffect(
   ctx: CanvasRenderingContext2D,
   eyeCenter: { x: number; y: number },
-  leftEye: { x: number; y: number },
-  rightEye: { x: number; y: number },
-  forehead: { x: number; y: number },
-  chin: { x: number; y: number },
+  _leftEye: { x: number; y: number },
+  _rightEye: { x: number; y: number },
+  _forehead: { x: number; y: number },
+  _chin: { x: number; y: number },
   eyeDist: number,
   faceWidth: number,
   faceHeight: number,
   angle: number
 ) {
-  const headR = Math.max(faceWidth * 0.72, faceHeight * 0.58);
-  const headCenter = midpoint(forehead, chin);
+  const img = getCatMaskImage();
+  if (!img) return;
 
-  ctx.save();
-  ctx.translate(headCenter.x, headCenter.y);
-  ctx.rotate(angle);
+  const maskSize = Math.max(faceWidth * 1.72, faceHeight * 1.48, eyeDist * 3.6);
 
-  // 1. Pink 5-Petal Doodle Flower + Green Leaf Sprout on Top of Head
-  ctx.save();
-  ctx.translate(0, -headR * 0.98);
-  // Stem
-  ctx.strokeStyle = '#3f2e26';
-  ctx.lineWidth = Math.max(3, eyeDist * 0.06);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(0, headR * 0.1);
-  ctx.quadraticCurveTo(-eyeDist * 0.06, -eyeDist * 0.14, -eyeDist * 0.04, -eyeDist * 0.34);
-  ctx.stroke();
-
-  // Green leaf
-  ctx.fillStyle = '#65a30d';
-  ctx.strokeStyle = '#27272a';
-  ctx.lineWidth = Math.max(2, eyeDist * 0.04);
-  ctx.beginPath();
-  ctx.ellipse(eyeDist * 0.14, -eyeDist * 0.1, eyeDist * 0.14, eyeDist * 0.07, -0.45, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // 5 Pink petals
-  ctx.translate(-eyeDist * 0.05, -eyeDist * 0.38);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
-    ctx.fillStyle = '#f472b6';
-    ctx.beginPath();
-    ctx.ellipse(
-      Math.cos(a) * eyeDist * 0.13,
-      Math.sin(a) * eyeDist * 0.13,
-      eyeDist * 0.11,
-      eyeDist * 0.08,
-      a,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-    ctx.stroke();
-  }
-  // Yellow flower center
-  ctx.fillStyle = '#facc15';
-  ctx.beginPath();
-  ctx.arc(0, 0, eyeDist * 0.075, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 2. Pointed Furry Tabby Cat Ears
-  [-1, 1].forEach((side) => {
-    ctx.save();
-    ctx.translate(side * headR * 0.62, -headR * 0.62);
-    ctx.rotate(side * 0.32);
-
-    const ew = headR * 0.56;
-    const eh = headR * 0.72;
-
-    const earGrad = ctx.createLinearGradient(0, -eh, 0, 0);
-    earGrad.addColorStop(0, '#4a3d33');
-    earGrad.addColorStop(0.55, '#8c7d6d');
-    earGrad.addColorStop(1, '#d6cdc0');
-    ctx.fillStyle = earGrad;
-    ctx.beginPath();
-    ctx.moveTo(-ew * 0.52, eh * 0.18);
-    ctx.quadraticCurveTo(0, -eh * 1.05, ew * 0.52, eh * 0.18);
-    ctx.closePath();
-    ctx.fill();
-
-    // Fluffy white inner ear
-    ctx.fillStyle = '#f5f0e8';
-    ctx.beginPath();
-    ctx.moveTo(-ew * 0.3, eh * 0.08);
-    ctx.quadraticCurveTo(0, -eh * 0.68, ew * 0.3, eh * 0.08);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.restore();
-  });
-
-  // 3. Round Chubby Fluffy Cat Head Base
-  const headGrad = ctx.createRadialGradient(0, -headR * 0.06, headR * 0.15, 0, 0, headR * 1.15);
-  headGrad.addColorStop(0, '#f5efe6');
-  headGrad.addColorStop(0.55, '#dfd5c7');
-  headGrad.addColorStop(0.88, '#bfb3a3');
-  headGrad.addColorStop(1, '#9c8f7e');
-
-  ctx.fillStyle = headGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, headR * 0.04, headR * 1.08, headR * 0.94, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Tabby forehead stripes
-  ctx.fillStyle = 'rgba(92, 76, 62, 0.55)';
-  [-0.24, 0, 0.24].forEach((offset, i) => {
-    ctx.beginPath();
-    ctx.ellipse(
-      offset * headR,
-      -headR * 0.64,
-      headR * (i === 1 ? 0.07 : 0.055),
-      headR * 0.24,
-      offset * 0.4,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-  });
-
-  ctx.restore();
-
-  // 4. Big Glossy Green-Rimmed Cat Eyes
-  [leftEye, rightEye].forEach((eye) => {
-    ctx.save();
-    ctx.translate(eye.x, eye.y);
-    ctx.rotate(angle);
-
-    const er = eyeDist * 0.26;
-    // Black outer eye rim
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, er * 1.08, er * 0.96, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Green cat iris
-    const irisGrad = ctx.createRadialGradient(0, er * 0.1, er * 0.2, 0, 0, er);
-    irisGrad.addColorStop(0, '#86efac');
-    irisGrad.addColorStop(0.7, '#4d7c0f');
-    irisGrad.addColorStop(1, '#1a2e05');
-    ctx.fillStyle = irisGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, er * 0.96, er * 0.86, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Huge glossy black pupil
-    ctx.fillStyle = '#050505';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, er * 0.72, er * 0.76, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp catchlight reflections
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.beginPath();
-    ctx.ellipse(-er * 0.28, -er * 0.26, er * 0.16, er * 0.12, -0.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.beginPath();
-    ctx.arc(er * 0.24, er * 0.22, er * 0.08, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-  });
-
-  // 5. Cute Pink Cat Nose + ":3" Mouth + Anime Pink Cheeks + Long White Whiskers
   ctx.save();
   ctx.translate(eyeCenter.x, eyeCenter.y);
   ctx.rotate(angle);
-
-  // Pink nose
-  const ny = eyeDist * 0.34;
-  ctx.fillStyle = '#ec4899';
-  ctx.beginPath();
-  ctx.moveTo(-eyeDist * 0.14, ny - eyeDist * 0.05);
-  ctx.quadraticCurveTo(0, ny - eyeDist * 0.09, eyeDist * 0.14, ny - eyeDist * 0.05);
-  ctx.quadraticCurveTo(0, ny + eyeDist * 0.13, -eyeDist * 0.14, ny - eyeDist * 0.05);
-  ctx.fill();
-
-  // Cute :3 mouth
-  ctx.strokeStyle = '#6b5b4f';
-  ctx.lineWidth = Math.max(2, eyeDist * 0.032);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(0, ny + eyeDist * 0.08);
-  ctx.lineTo(0, ny + eyeDist * 0.16);
-  ctx.moveTo(0, ny + eyeDist * 0.16);
-  ctx.quadraticCurveTo(-eyeDist * 0.12, ny + eyeDist * 0.26, -eyeDist * 0.24, ny + eyeDist * 0.15);
-  ctx.moveTo(0, ny + eyeDist * 0.16);
-  ctx.quadraticCurveTo(eyeDist * 0.12, ny + eyeDist * 0.26, eyeDist * 0.24, ny + eyeDist * 0.15);
-  ctx.stroke();
-
-  // Bright pink anime cheek blushes with 2 white diagonal shine lines
-  [-1, 1].forEach((side) => {
-    const cx = side * eyeDist * 0.72;
-    const cy = eyeDist * 0.38;
-    ctx.fillStyle = 'rgba(255, 105, 180, 0.85)';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, eyeDist * 0.22, eyeDist * 0.13, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.lineWidth = Math.max(2, eyeDist * 0.035);
-    ctx.beginPath();
-    ctx.moveTo(cx - eyeDist * 0.08, cy + eyeDist * 0.05);
-    ctx.lineTo(cx - eyeDist * 0.01, cy - eyeDist * 0.05);
-    ctx.moveTo(cx + eyeDist * 0.01, cy + eyeDist * 0.05);
-    ctx.lineTo(cx + eyeDist * 0.08, cy - eyeDist * 0.05);
-    ctx.stroke();
-  });
-
-  // Long delicate white whiskers fanning out
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.lineWidth = Math.max(1.4, eyeDist * 0.018);
-  [-1, 1].forEach((side) => {
-    for (let i = 0; i < 4; i++) {
-      ctx.beginPath();
-      ctx.moveTo(side * eyeDist * 0.32, ny + eyeDist * (0.08 + i * 0.04));
-      ctx.quadraticCurveTo(
-        side * eyeDist * 0.72,
-        ny + eyeDist * (0.14 + i * 0.14),
-        side * eyeDist * (0.98 - i * 0.12),
-        ny + eyeDist * (0.34 + i * 0.24)
-      );
-      ctx.stroke();
-    }
-  });
-
+  ctx.drawImage(img, -maskSize / 2, -maskSize * 0.52, maskSize, maskSize);
   ctx.restore();
 }
 
@@ -992,11 +799,13 @@ function drawHeartEyesEffect(
 }
 
 /**
- * Classic 8-bit Pixel "Deal With It" / Thug Life Sunglasses (matches reference image)
+ * Classic 8-bit Pixel "Deal With It" / Thug Life Sunglasses with 8-bit Pixel Temple Arms
  */
 function drawSunglasses(
   ctx: CanvasRenderingContext2D,
   eyeCenter: { x: number; y: number },
+  faceLeft: { x: number; y: number },
+  faceRight: { x: number; y: number },
   faceWidth: number,
   eyeDist: number,
   angle: number
@@ -1012,24 +821,63 @@ function drawSunglasses(
 
   const cols = grid[0].length;
   const rows = grid.length;
-  const totalW = Math.max(faceWidth * 1.02, eyeDist * 2.15);
+  const totalW = Math.max(faceWidth * 0.94, eyeDist * 2.08);
   const px = totalW / cols;
   const totalH = px * rows;
+  const startX = -totalW / 2;
+  const startY = -totalH * 0.35;
+
+  // Ensure leftTemple is always visually left on canvas
+  const leftTemple = faceLeft.x <= faceRight.x ? faceLeft : faceRight;
+  const rightTemple = faceLeft.x <= faceRight.x ? faceRight : faceLeft;
 
   ctx.save();
   ctx.translate(eyeCenter.x, eyeCenter.y + px * 0.25);
   ctx.rotate(angle);
   ctx.imageSmoothingEnabled = false;
 
-  const startX = -totalW / 2;
-  const startY = -totalH * 0.35;
+  // Convert temple/ear points into rotated glasses-local coordinates to draw pixel arms
+  const cosA = Math.cos(-angle);
+  const sinA = Math.sin(-angle);
+  const toLocal = (pt: { x: number; y: number }) => {
+    const dx = pt.x - eyeCenter.x;
+    const dy = pt.y - (eyeCenter.y + px * 0.25);
+    return {
+      x: dx * cosA - dy * sinA,
+      y: dx * sinA + dy * cosA,
+    };
+  };
+
+  const drawPixelArm = (fromX: number, fromY: number, toX: number, toY: number) => {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const steps = Math.max(2, Math.round(Math.hypot(dx, dy) / px));
+    ctx.fillStyle = '#050505';
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const gx = Math.round((fromX + dx * t) / px) * px;
+      const gy = Math.round((fromY + dy * t) / px) * px;
+      ctx.fillRect(gx, gy, px + 0.5, px + 0.5);
+    }
+  };
+
+  // Left & right temple arms extending to ear/temple landmarks
+  const lLocal = toLocal(leftTemple);
+  const rLocal = toLocal(rightTemple);
+  const armTopY = startY;
+
+  if (lLocal.x < startX + px) {
+    drawPixelArm(startX, armTopY, lLocal.x - px * 0.5, Math.min(armTopY + px * 0.6, lLocal.y - px * 2.2));
+  }
+  if (rLocal.x > startX + totalW - px) {
+    drawPixelArm(startX + totalW - px, armTopY, rLocal.x - px * 0.5, Math.min(armTopY + px * 0.6, rLocal.y - px * 2.2));
+  }
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const ch = grid[r][c];
       if (ch === '0') continue;
       ctx.fillStyle = ch === '2' ? '#ffffff' : '#050505';
-      // Slight +0.4 overlap prevents sub-pixel hairline gaps between rotated rects
       ctx.fillRect(startX + c * px, startY + r * px, px + 0.4, px + 0.4);
     }
   }

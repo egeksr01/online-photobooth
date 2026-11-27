@@ -81,7 +81,131 @@ export async function generatePhotoboothCanvas(
 
   const colorScheme = FRAME_BG_COLORS[config.frameColor] || FRAME_BG_COLORS.black;
 
-  if (config.layout === 'film') {
+  if (config.layout === 'film8' || config.layout === 'strip8') {
+    // 4+4 (8 Photos) Side-by-Side Double Photostrip (Classic 35mm Film or Modern Clean)
+    const isFilm = config.layout === 'film8';
+    const width = isFilm ? 2100 : 1960;
+    const sprocketMargin = isFilm ? 86 : 0;
+    const sprocketWidth = 34;
+    const sprocketHeight = 48;
+    const sidePadding = isFilm ? sprocketMargin + 28 : 75;
+    const colGap = 52;
+    const rowGap = isFilm ? 50 : 42;
+    const photoWidth = Math.round((width - sidePadding * 2 - colGap) / 2);
+    const photoHeight = Math.round(photoWidth * 0.72);
+    const headerHeight = config.headerText ? 130 : 55;
+    const footerHeight = 230;
+    const totalHeight = 65 + headerHeight + 4 * photoHeight + 3 * rowGap + footerHeight;
+
+    canvas.width = width;
+    canvas.height = totalHeight;
+
+    ctx.fillStyle = colorScheme.bg;
+    ctx.fillRect(0, 0, width, totalHeight);
+
+    const isLightBg =
+      config.frameColor === 'white' ||
+      config.frameColor === 'cream' ||
+      config.frameColor === 'pink';
+
+    if (isFilm) {
+      const topMargin = 48;
+      const bottomMargin = 48;
+      const usableHeight = totalHeight - topMargin - bottomMargin;
+      const numSprockets = Math.floor(usableHeight / 92);
+      const sprocketStep = (usableHeight - sprocketHeight) / Math.max(1, numSprockets - 1);
+      const holeFill = isLightBg ? 'rgba(24, 24, 27, 0.22)' : '#050507';
+      const holeStroke = isLightBg ? 'rgba(0, 0, 0, 0.18)' : 'rgba(255, 255, 255, 0.22)';
+
+      for (let i = 0; i < numSprockets; i++) {
+        const sy = topMargin + i * sprocketStep;
+        [26, width - 26 - sprocketWidth].forEach((sx) => {
+          ctx.fillStyle = holeFill;
+          ctx.strokeStyle = holeStroke;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(sx, sy, sprocketWidth, sprocketHeight, 6);
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
+    } else if (colorScheme.border) {
+      ctx.strokeStyle = colorScheme.border;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(22, 22, width - 44, totalHeight - 44);
+    }
+
+    // Header
+    let currentY = 65;
+    if (config.headerText) {
+      ctx.fillStyle = colorScheme.text;
+      ctx.font = '700 46px "Outfit", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '8px';
+      ctx.fillText(config.headerText.toUpperCase(), width / 2, currentY + 48);
+      currentY += headerHeight;
+    } else {
+      currentY += 15;
+    }
+
+    // Draw 8 Photos: Left column = 1. Yarı (0..3), Right column = 2. Yarı (4..7)
+    images.slice(0, 8).forEach((img, i) => {
+      const col = i < 4 ? 0 : 1;
+      const row = i % 4;
+      const x = sidePadding + col * (photoWidth + colGap);
+      const y = currentY + row * (photoHeight + rowGap);
+      const radius = isFilm ? 6 : 16;
+
+      ctx.save();
+      ctx.filter = FILTER_CANVAS_MAP[config.filter] || 'none';
+      drawImageCover(ctx, img, x, y, photoWidth, photoHeight, radius);
+      ctx.restore();
+
+      ctx.strokeStyle = isLightBg ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = isFilm ? 3 : 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, photoWidth, photoHeight, radius);
+      ctx.stroke();
+
+      if (isFilm) {
+        ctx.fillStyle = colorScheme.subtext;
+        ctx.font = '600 17px "Courier New", monospace';
+        ctx.textAlign = 'left';
+        ctx.letterSpacing = '2px';
+        ctx.fillText('KODAK 400', x + 4, y + photoHeight + 25);
+        ctx.textAlign = 'right';
+        ctx.fillText(`${i + 1}A`, x + photoWidth - 4, y + photoHeight + 25);
+      }
+    });
+
+    // Footer
+    const footerY = currentY + 4 * photoHeight + 3 * rowGap + 60;
+    if (config.footerText) {
+      ctx.fillStyle = colorScheme.text;
+      ctx.font = '600 42px "Playfair Display", serif';
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '3px';
+      ctx.fillText(config.footerText, width / 2, footerY + 28);
+    }
+
+    if (config.showDate) {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const timeStr = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+      ctx.fillStyle = colorScheme.subtext;
+      ctx.font = '500 24px "Outfit", monospace';
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '4px';
+      ctx.fillText(`★ ${dateStr} • ${timeStr} ★`, width / 2, footerY + (config.footerText ? 84 : 44));
+    }
+
+    ctx.fillStyle = colorScheme.subtext;
+    ctx.font = '700 18px "Outfit", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.letterSpacing = '6px';
+    ctx.fillText('SNAP TOGETHER PHOTOBOOTH', width / 2, totalHeight - 36);
+
+  } else if (config.layout === 'film') {
     // Classic 35mm Side-Perforated Film Strip Layout
     const width = 1260;
     const sprocketMargin = 86;

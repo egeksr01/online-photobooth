@@ -1,6 +1,6 @@
 export type PhotoboothMode = 'solo' | 'duo';
 
-export type StripLayout = 'strip' | 'grid2x2' | 'film';
+export type StripLayout = 'film8' | 'strip8' | 'film' | 'strip' | 'grid2x2';
 
 export type FrameColor = 'black' | 'white' | 'cream' | 'pink' | 'navy';
 

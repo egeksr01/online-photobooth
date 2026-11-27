@@ -6,11 +6,14 @@ import { DuoRoomModal } from './components/DuoRoomModal';
 import { useWebRTC } from './hooks/useWebRTC';
 import type { PhotoboothMode, WebRTCMessage } from './types/photobooth';
 
+export type RetakeHalf = 'all' | 'first' | 'second' | null;
+
 export function App() {
   const [screen, setScreen] = useState<'camera' | 'customizer'>('camera');
   const [mode, setMode] = useState<PhotoboothMode>('solo');
   const [isDuoModalOpen, setIsDuoModalOpen] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [retakeHalf, setRetakeHalf] = useState<RetakeHalf>(null);
   const [externalCaptureTrigger, setExternalCaptureTrigger] = useState<number>(0);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [incomingShot, setIncomingShot] = useState<{ photo: string; shotIndex: number } | null>(null);
@@ -33,13 +36,12 @@ export function App() {
   useEffect(() => {
     onMessage((msg: WebRTCMessage) => {
       if (msg.type === 'START_CAPTURE') {
-        // Trigger synchronized capture sequence
         setExternalCaptureTrigger(Date.now());
       } else if (msg.type === 'SHOT_TAKEN') {
         setIncomingShot({ photo: msg.photo, shotIndex: msg.shotIndex });
       } else if (msg.type === 'PHOTOS_SYNC') {
-        // Master captured the photos and broadcasted them
         setPhotos(msg.photos);
+        setRetakeHalf(null);
         setScreen('customizer');
       }
     });
@@ -54,7 +56,6 @@ export function App() {
         setMode('duo');
         setIsDuoModalOpen(true);
         initPeer();
-        // Delay slightly for peer init
         setTimeout(() => {
           joinRoom(roomParam);
         }, 800);
@@ -62,12 +63,10 @@ export function App() {
     }
   }, [initPeer, joinRoom]);
 
-  // When user clicks "Oda Oluştur"
   const handleCreateRoom = () => {
     initPeer();
   };
 
-  // When user joins a room code
   const handleJoinRoom = (roomId: string) => {
     if (!peerId) {
       initPeer();
@@ -79,46 +78,64 @@ export function App() {
     }
   };
 
-  // Broadcast capture start to remote peer
   const handleTriggerCaptureBroadcast = () => {
     if (isConnected) {
       sendMessage({ type: 'START_CAPTURE' });
     }
   };
 
-  // When all 4 photos are captured
+  // When 8 photos (or a retaken half) are completed
   const handlePhotosComplete = (newPhotos: string[]) => {
     setPhotos(newPhotos);
+    setRetakeHalf(null);
     setScreen('customizer');
 
-    // Broadcast photos to peer if in duo mode
     if (isConnected) {
       sendMessage({ type: 'PHOTOS_SYNC', photos: newPhotos });
     }
   };
 
-  // Reset to retake photos
-  const handleRetake = () => {
+  const handleRetakeAll = () => {
     setPhotos([]);
+    setRetakeHalf('all');
+    setScreen('camera');
+  };
+
+  const handleRetakeFirstHalf = () => {
+    setRetakeHalf('first');
+    setScreen('camera');
+  };
+
+  const handleRetakeSecondHalf = () => {
+    setRetakeHalf('second');
     setScreen('camera');
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#080b11] text-slate-100 selection:bg-rose-500 selection:text-white">
+    <div className="min-h-screen flex flex-col bg-[#07090f] text-slate-100 selection:bg-rose-500 selection:text-white relative overflow-x-hidden">
+      {/* Subtle Ambient Studio Glow */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <div className="absolute -top-40 left-1/4 w-[480px] h-[480px] rounded-full bg-rose-600/10 blur-[130px]" />
+        <div className="absolute bottom-0 right-1/4 w-[420px] h-[420px] rounded-full bg-fuchsia-600/10 blur-[130px]" />
+      </div>
+
       {/* Top Header Navbar */}
-      <header className="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between">
+      <header className="border-b border-white/[0.06] bg-slate-950/75 backdrop-blur-xl sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-rose-500 via-pink-500 to-rose-600 flex items-center justify-center text-white shadow-md shadow-rose-500/30">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-rose-500 via-pink-500 to-fuchsia-500 flex items-center justify-center text-white shadow-lg shadow-rose-500/25 ring-1 ring-white/20">
               <Film size={18} />
             </div>
-            <div>
-              <span className="font-extrabold text-base sm:text-lg tracking-tight text-white flex items-center gap-1.5 font-['Outfit']">
+            <div className="flex flex-col">
+              <span className="font-extrabold text-base sm:text-lg tracking-tight text-white flex items-center gap-2 font-['Outfit'] leading-none">
                 SnapTogether
-                <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30 hidden xs:inline">
-                  Photobooth
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-semibold border border-rose-500/25 hidden sm:inline">
+                  4+4 Studio
                 </span>
+              </span>
+              <span className="text-[10px] text-slate-400 hidden sm:block mt-0.5">
+                Online Photobooth & AR Kamera
               </span>
             </div>
           </div>
@@ -127,10 +144,10 @@ export function App() {
           <div className="flex items-center gap-2 sm:gap-3">
             {screen === 'customizer' ? (
               <button
-                onClick={handleRetake}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700"
+                onClick={handleRetakeAll}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-200 transition border border-white/10"
               >
-                <Camera size={13} />
+                <Camera size={14} />
                 <span>Yeni Çekim</span>
               </button>
             ) : (
@@ -140,13 +157,13 @@ export function App() {
                   setIsDuoModalOpen(true);
                   if (!peerId) handleCreateRoom();
                 }}
-                className={`flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-xl text-xs font-semibold border transition ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-xs font-semibold border transition ${
                   isConnected
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                    : 'bg-rose-600/15 border-rose-500/30 text-rose-300 hover:bg-rose-600/25'
+                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 shadow-sm shadow-emerald-500/10'
+                    : 'bg-rose-500/15 border-rose-500/30 text-rose-200 hover:bg-rose-500/25'
                 }`}
               >
-                <Users size={13} />
+                <Users size={14} />
                 <span>{isConnected ? '2 Kişi Bağlı' : 'Arkadaşını Çağır'}</span>
               </button>
             )}
@@ -167,6 +184,8 @@ export function App() {
             isDuoConnected={isConnected}
             isHost={isHost}
             remoteStream={remoteStream}
+            existingPhotos={photos}
+            retakeHalf={retakeHalf}
             onPhotosComplete={handlePhotosComplete}
             onTriggerCaptureBroadcast={handleTriggerCaptureBroadcast}
             externalCaptureTrigger={externalCaptureTrigger}
@@ -175,7 +194,12 @@ export function App() {
             incomingShot={incomingShot}
           />
         ) : (
-          <PhotoStripCustomizer photos={photos} onRetake={handleRetake} />
+          <PhotoStripCustomizer
+            photos={photos}
+            onRetake={handleRetakeAll}
+            onRetakeFirstHalf={handleRetakeFirstHalf}
+            onRetakeSecondHalf={handleRetakeSecondHalf}
+          />
         )}
       </main>
 

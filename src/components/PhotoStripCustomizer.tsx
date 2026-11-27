@@ -13,13 +13,16 @@ import {
   Trash2,
   Check,
   Copy,
+  Film,
 } from 'lucide-react';
-import type { PhotoboothConfig, FrameColor, PhotoFilter, StickerItem } from '../types/photobooth';
+import type { PhotoboothConfig, FrameColor, PhotoFilter, StickerItem, StripLayout } from '../types/photobooth';
 import { generatePhotoboothCanvas, downloadCanvasImage } from '../utils/canvasExporter';
 
 interface PhotoStripCustomizerProps {
   photos: string[];
   onRetake: () => void;
+  onRetakeFirstHalf: () => void;
+  onRetakeSecondHalf: () => void;
 }
 
 const AVAILABLE_STICKERS = ['❤️', '✨', '🌸', '📸', '✌️', '🎀', '🧸', '🎞️', '🥂', '🕶️', '⭐', '🦋'];
@@ -33,9 +36,17 @@ const FILTER_CSS_MAP: Record<PhotoFilter, string> = {
   soft: 'brightness(108%) contrast(95%) saturate(110%)',
 };
 
-export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ photos, onRetake }) => {
+export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
+  photos,
+  onRetake,
+  onRetakeFirstHalf,
+  onRetakeSecondHalf,
+}) => {
+  const has8Photos = photos.length > 4;
+  const [selectedHalf, setSelectedHalf] = useState<'first' | 'second'>('first');
+
   const [config, setConfig] = useState<PhotoboothConfig>({
-    layout: 'strip',
+    layout: has8Photos ? 'film8' : 'film',
     frameColor: 'black',
     filter: 'normal',
     headerText: 'PHOTOBOOTH',
@@ -48,7 +59,13 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
   const [copied, setCopied] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
 
-  // Sticker drag/placement helper
+  const is8Layout = config.layout === 'film8' || config.layout === 'strip8';
+  const activePhotos = is8Layout
+    ? photos.slice(0, 8)
+    : selectedHalf === 'second' && photos.length > 4
+    ? photos.slice(4, 8)
+    : photos.slice(0, 4);
+
   const handleAddSticker = (emoji: string) => {
     const newSticker: StickerItem = {
       id: Math.random().toString(36).substring(2, 9),
@@ -67,11 +84,10 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
     setConfig((prev) => ({ ...prev, stickers: [] }));
   };
 
-  // High Resolution Export & Download
   const handleDownload = async () => {
     try {
       setIsExporting(true);
-      const canvas = await generatePhotoboothCanvas(photos, config);
+      const canvas = await generatePhotoboothCanvas(activePhotos, config);
       const filename = `photobooth_${new Date().toISOString().slice(0, 10)}_${Date.now().toString().slice(-4)}.png`;
       downloadCanvasImage(canvas, filename);
     } catch (err) {
@@ -82,15 +98,12 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
     }
   };
 
-  // Copy to clipboard
   const handleCopyImage = async () => {
     try {
-      const canvas = await generatePhotoboothCanvas(photos, config);
+      const canvas = await generatePhotoboothCanvas(activePhotos, config);
       canvas.toBlob(async (blob) => {
         if (!blob) return;
-        await navigator.clipboard.write([
-          new ClipboardItem({ 'image/png': blob }),
-        ]);
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       });
@@ -100,7 +113,6 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
     }
   };
 
-  // Color schemes for live preview
   const frameBgStyles: Record<FrameColor, { bg: string; text: string; subtext: string; border: string }> = {
     black: { bg: 'bg-[#101012]', text: 'text-white', subtext: 'text-zinc-400', border: 'border-zinc-800' },
     white: { bg: 'bg-white', text: 'text-zinc-900', subtext: 'text-zinc-500', border: 'border-zinc-200' },
@@ -110,111 +122,146 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
   };
 
   const currentTheme = frameBgStyles[config.frameColor] || frameBgStyles.black;
+  const isLightFrame =
+    config.frameColor === 'white' || config.frameColor === 'cream' || config.frameColor === 'pink';
+
+  const dateText = `★ ${new Date().toLocaleDateString('tr-TR')} • ${new Date().toLocaleTimeString('tr-TR', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })} ★`;
+
+  const layoutOptions: { id: StripLayout; label: string; icon: React.ReactNode }[] = [
+    ...(has8Photos
+      ? [
+          { id: 'film8' as StripLayout, label: '8\'li Film (4+4)', icon: <Film size={15} /> },
+          { id: 'strip8' as StripLayout, label: '8\'li Şerit (4+4)', icon: <Columns size={15} /> },
+        ]
+      : []),
+    { id: 'film', label: '4\'lü Film', icon: <Film size={15} /> },
+    { id: 'strip', label: '4\'lü Şerit', icon: <Columns size={15} /> },
+    { id: 'grid2x2', label: '2x2 Kare', icon: <Grid2X2 size={15} /> },
+  ];
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
       {/* Top Bar Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 bg-slate-900/60 border border-white/[0.07] backdrop-blur-xl p-4 sm:p-5 rounded-3xl shadow-xl">
         <div>
-          <h1 className="text-xl sm:text-3xl font-extrabold text-white flex items-center gap-2">
-            <span>Film Şeridi Tasarımı</span>
-            <Sparkles className="text-rose-400 animate-pulse" size={20} />
+          <h1 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2 font-['Outfit']">
+            <span>Film Şeridi Stüdyosu</span>
+            <Sparkles className="text-rose-400 animate-pulse" size={19} />
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            4 kareniz hazır! Çıktı rengini, düzenini ve filtreleri özelleştirip hemen indirin.
+            {photos.length} kareniz hazır! Beğenmediğiniz yarıyı tek tuşla tekrar çekebilir veya hemen indirebilirsiniz.
           </p>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
+        {/* Action Buttons including 1st/2nd Half Retake */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={onRetakeFirstHalf}
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/30 transition"
+          >
+            <RotateCcw size={13} />
+            <span>1. Yarıyı Tekrar Çek</span>
+          </button>
+
+          <button
+            onClick={onRetakeSecondHalf}
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-fuchsia-500/15 hover:bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-500/30 transition"
+          >
+            <RotateCcw size={13} />
+            <span>2. Yarıyı Tekrar Çek</span>
+          </button>
+
           <button
             onClick={onRetake}
-            className="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition"
           >
-            <RotateCcw size={15} />
-            Yeniden Çek
+            <RotateCcw size={13} />
+            <span>Tümü</span>
           </button>
 
           <button
             onClick={handleCopyImage}
-            className="flex-1 md:flex-none flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition"
           >
-            {copied ? <Check size={15} className="text-emerald-400" /> : <Copy size={15} />}
-            {copied ? 'Kopyalandı!' : 'Kopyala'}
+            {copied ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+            <span>{copied ? 'Kopyalandı!' : 'Kopyala'}</span>
           </button>
 
           <button
             disabled={isExporting}
             onClick={handleDownload}
-            className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:px-6 sm:py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white shadow-lg shadow-rose-500/25 transition disabled:opacity-50"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-600 hover:from-rose-400 hover:to-fuchsia-500 text-white shadow-lg shadow-rose-500/25 transition disabled:opacity-50"
           >
-            <Download size={16} />
-            {isExporting ? 'Hazırlanıyor...' : 'Fotoğrafı İndir (.PNG)'}
+            <Download size={15} />
+            <span>{isExporting ? 'Hazırlanıyor...' : 'İndir (.PNG)'}</span>
           </button>
         </div>
       </div>
 
-      {/* Main Workspace: Left Controls, Right Preview */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
-        {/* Left Control Panel (5 Cols) */}
-        <div className="lg:col-span-5 space-y-5 sm:space-y-6 bg-slate-900/80 border border-slate-800/80 backdrop-blur-md p-4 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xl">
+      {/* Main Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Control Panel */}
+        <div className="lg:col-span-5 space-y-5 bg-slate-900/70 border border-white/[0.08] backdrop-blur-xl p-4 sm:p-6 rounded-3xl shadow-2xl">
           {/* 1. Layout Selection */}
           <div>
             <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2 mb-3">
               <Columns size={15} className="text-rose-400" />
-              1. Şerit Düzeni (Layout)
+              1. Şerit Düzeni
             </label>
-            <div className="grid grid-cols-3 gap-3">
-              <button
-                onClick={() => setConfig((p) => ({ ...p, layout: 'strip' }))}
-                className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl text-sm font-semibold border transition ${
-                  config.layout === 'strip'
-                    ? 'bg-rose-500/15 border-rose-500 text-white shadow-md'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-900'
-                }`}
-              >
-                <Columns size={18} />
-                Alt Alta 4'lü Şerit
-              </button>
-
-              <button
-                onClick={() => setConfig((p) => ({ ...p, layout: 'grid2x2' }))}
-                className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl text-sm font-semibold border transition ${
-                  config.layout === 'grid2x2'
-                    ? 'bg-rose-500/15 border-rose-500 text-white shadow-md'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-900'
-                }`}
-              >
-                <Grid2X2 size={18} />
-                Kare 2x2 Grid
-              </button>
-
-              <button
-                onClick={() => setConfig((p) => ({ ...p, layout: 'film' }))}
-                className={`flex items-center justify-center gap-2.5 py-3 px-4 rounded-2xl text-sm font-semibold border transition ${
-                  config.layout === 'film'
-                    ? 'bg-rose-500/15 border-rose-500 text-white shadow-md'
-                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:bg-slate-900'
-                }`}
-              >
-                <Sparkles size={18} />
-                Klasik Film Şeridi
-              </button>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {layoutOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  onClick={() => setConfig((p) => ({ ...p, layout: opt.id }))}
+                  className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
+                    config.layout === opt.id
+                      ? 'bg-rose-500/20 border-rose-500 text-white shadow-md shadow-rose-500/15'
+                      : 'bg-slate-950/80 border-white/[0.06] text-slate-400 hover:text-white hover:bg-slate-900'
+                  }`}
+                >
+                  {opt.icon}
+                  <span>{opt.label}</span>
+                </button>
+              ))}
             </div>
+
+            {!is8Layout && has8Photos && (
+              <div className="flex items-center gap-2 mt-2.5 p-1 bg-slate-950 rounded-xl border border-white/[0.06]">
+                <button
+                  onClick={() => setSelectedHalf('first')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    selectedHalf === 'first' ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  1. Yarı (1–4)
+                </button>
+                <button
+                  onClick={() => setSelectedHalf('second')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    selectedHalf === 'second' ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  2. Yarı (5–8)
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* 2. Frame Theme Color Selection */}
+          {/* 2. Frame Theme Color */}
           <div>
             <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2 mb-3">
               <Palette size={15} className="text-rose-400" />
-              2. Çerçeve Rengi (Siyah / Beyaz / Pastel)
+              2. Çerçeve Rengi
             </label>
-            <div className="grid grid-cols-5 gap-2.5">
+            <div className="grid grid-cols-5 gap-2">
               {[
                 { id: 'black', label: 'Siyah', color: 'bg-zinc-950 border-zinc-700' },
-                { id: 'white', label: 'Beyaz', color: 'bg-white border-zinc-300 text-zinc-900' },
-                { id: 'cream', label: 'Krem', color: 'bg-[#fbf7ee] border-stone-300 text-stone-900' },
-                { id: 'pink', label: 'Pembe', color: 'bg-pink-200 border-pink-300 text-pink-900' },
+                { id: 'white', label: 'Beyaz', color: 'bg-white border-zinc-300' },
+                { id: 'cream', label: 'Krem', color: 'bg-[#fbf7ee] border-stone-300' },
+                { id: 'pink', label: 'Pembe', color: 'bg-pink-200 border-pink-300' },
                 { id: 'navy', label: 'Mavi', color: 'bg-slate-900 border-slate-700' },
               ].map((item) => (
                 <button
@@ -222,22 +269,22 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                   onClick={() => setConfig((p) => ({ ...p, frameColor: item.id as FrameColor }))}
                   className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border text-xs font-medium transition ${
                     config.frameColor === item.id
-                      ? 'ring-2 ring-rose-500 border-transparent scale-105'
-                      : 'border-slate-800 hover:border-slate-700 opacity-80 hover:opacity-100'
+                      ? 'ring-2 ring-rose-500 border-transparent scale-105 bg-white/5'
+                      : 'border-white/[0.06] hover:border-white/20 opacity-80 hover:opacity-100'
                   }`}
                 >
-                  <span className={`w-8 h-8 rounded-lg border shadow-sm ${item.color}`} />
+                  <span className={`w-7 h-7 rounded-lg border shadow-sm ${item.color}`} />
                   <span className="text-[11px] text-slate-300">{item.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* 3. Photo Filter Selection */}
+          {/* 3. Photo Filter */}
           <div>
             <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2 mb-3">
               <Sliders size={15} className="text-rose-400" />
-              3. Fotoğraf Filtresi
+              3. Renk Filtresi
             </label>
             <div className="grid grid-cols-3 gap-2">
               {[
@@ -253,8 +300,8 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                   onClick={() => setConfig((p) => ({ ...p, filter: f.id as PhotoFilter }))}
                   className={`py-2 px-3 rounded-xl text-xs font-semibold border transition ${
                     config.filter === f.id
-                      ? 'bg-rose-500/15 border-rose-500 text-rose-300'
-                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-rose-500/20 border-rose-500 text-rose-200'
+                      : 'bg-slate-950/80 border-white/[0.06] text-slate-400 hover:text-white'
                   }`}
                 >
                   {f.label}
@@ -263,14 +310,13 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
             </div>
           </div>
 
-          {/* 4. Text & Date Customization */}
+          {/* 4. Text & Date */}
           <div className="space-y-3">
             <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
               <Type size={15} className="text-rose-400" />
               4. Başlık ve Dipnot
             </label>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <span className="text-[11px] text-slate-400 block mb-1">Üst Başlık</span>
                 <input
@@ -278,7 +324,7 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                   value={config.headerText}
                   onChange={(e) => setConfig((p) => ({ ...p, headerText: e.target.value }))}
                   placeholder="PHOTOBOOTH"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:border-rose-500 outline-none"
+                  className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:border-rose-500 outline-none"
                 />
               </div>
               <div>
@@ -288,12 +334,11 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                   value={config.footerText}
                   onChange={(e) => setConfig((p) => ({ ...p, footerText: e.target.value }))}
                   placeholder="Anımız / Tarih"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:border-rose-500 outline-none"
+                  className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:border-rose-500 outline-none"
                 />
               </div>
             </div>
 
-            {/* Date stamp toggle */}
             <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer pt-1">
               <input
                 type="checkbox"
@@ -302,16 +347,16 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                 className="rounded border-slate-700 text-rose-500 focus:ring-0 w-4 h-4"
               />
               <Calendar size={14} className="text-rose-400" />
-              <span>Günün tarih ve saatini şeride yaz</span>
+              <span>Tarih ve saati şeride yaz</span>
             </label>
           </div>
 
-          {/* 5. Stickers & Emojis */}
+          {/* 5. Stickers */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
                 <Smile size={15} className="text-rose-400" />
-                5. Sevimli Çıkartmalar (Stickers)
+                5. Çıkartmalar
               </label>
               {config.stickers.length > 0 && (
                 <button
@@ -323,48 +368,163 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                 </button>
               )}
             </div>
-            <div className="flex flex-wrap gap-2 p-2.5 bg-slate-950 rounded-2xl border border-slate-800">
+            <div className="flex flex-wrap gap-1.5 p-2.5 bg-slate-950/80 rounded-2xl border border-white/[0.06]">
               {AVAILABLE_STICKERS.map((emoji) => (
                 <button
                   key={emoji}
                   onClick={() => handleAddSticker(emoji)}
                   className="w-9 h-9 flex items-center justify-center text-lg rounded-xl hover:bg-slate-800 hover:scale-110 active:scale-95 transition"
-                  title="Şeride ekle"
                 >
                   {emoji}
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1.5">
-              İstediğiniz emojilere basarak fotoğraf şeridinizin üzerine çıkartma yerleştirebilirsiniz.
-            </p>
           </div>
         </div>
 
-        {/* Right Live Photostrip Viewport (7 Cols) */}
+        {/* Right Live Preview Viewport */}
         <div className="lg:col-span-7 flex flex-col items-center justify-center">
           <div
             ref={previewRef}
-            className="w-full flex items-center justify-center p-4 md:p-8 bg-slate-950/60 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl relative"
+            className="w-full flex items-center justify-center p-4 md:p-8 bg-slate-950/60 border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl relative"
           >
-            {/* Live Photostrip Mockup */}
-            {config.layout === 'strip' ? (
-              /* 1x4 Vertical Strip Preview */
+            {config.layout === 'film8' || config.layout === 'strip8' ? (
+              /* 4+4 Double Strip (Film or Clean) */
+              <div className="relative w-full max-w-[520px]">
+                <div
+                  className={`relative flex ${currentTheme.bg} rounded-2xl border ${currentTheme.border} shadow-2xl transition-all duration-300 overflow-hidden ${
+                    config.layout === 'film8' ? 'py-4 px-1.5' : 'p-5'
+                  }`}
+                >
+                  {config.layout === 'film8' && (
+                    <div className="flex flex-col justify-between py-1 px-1 shrink-0 gap-3">
+                      {Array.from({ length: 18 }).map((_, i) => (
+                        <div
+                          key={`l8-${i}`}
+                          className={`w-2.5 h-4 rounded-[3px] border ${
+                            isLightFrame ? 'bg-zinc-900/20 border-black/15' : 'bg-slate-950/95 border-white/20'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  <div className={`flex-1 ${config.layout === 'film8' ? 'px-2.5' : ''}`}>
+                    {config.headerText && (
+                      <div className={`text-center font-bold tracking-[0.26em] text-sm mb-3.5 ${currentTheme.text}`}>
+                        {config.headerText.toUpperCase()}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* Left Column: 1. Yarı (1–4) */}
+                      <div className="space-y-2.5">
+                        {activePhotos.slice(0, 4).map((photo, index) => (
+                          <div key={index}>
+                            <div
+                              className={`relative w-full aspect-[4/3] overflow-hidden bg-black/15 border border-black/25 ${
+                                config.layout === 'film8' ? 'rounded-[3px]' : 'rounded-lg'
+                              }`}
+                            >
+                              <img
+                                src={photo}
+                                alt={`Poz ${index + 1}`}
+                                className="w-full h-full object-cover"
+                                style={{ filter: FILTER_CSS_MAP[config.filter] }}
+                              />
+                            </div>
+                            {config.layout === 'film8' && (
+                              <div className={`flex justify-between mt-0.5 text-[7px] font-mono ${currentTheme.subtext}`}>
+                                <span>KODAK 400</span>
+                                <span>{index + 1}A</span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Right Column: 2. Yarı (5–8) */}
+                      <div className="space-y-2.5">
+                        {activePhotos.slice(4, 8).map((photo, index) => (
+                          <div key={index + 4}>
+                            <div
+                              className={`relative w-full aspect-[4/3] overflow-hidden bg-black/15 border border-black/25 ${
+                                config.layout === 'film8' ? 'rounded-[3px]' : 'rounded-lg'
+                              }`}
+                            >
+                              <img
+                                src={photo}
+                                alt={`Poz ${index + 5}`}
+                                className="w-full h-full object-cover"
+                                style={{ filter: FILTER_CSS_MAP[config.filter] }}
+                              />
+                            </div>
+                            {config.layout === 'film8' && (
+                              <div className={`flex justify-between mt-0.5 text-[7px] font-mono ${currentTheme.subtext}`}>
+                                <span>KODAK 400</span>
+                                <span>{index + 5}A</span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 text-center space-y-1">
+                      {config.footerText && (
+                        <p className={`font-serif italic text-base font-semibold ${currentTheme.text}`}>
+                          {config.footerText}
+                        </p>
+                      )}
+                      {config.showDate && (
+                        <p className={`font-mono text-[10px] tracking-widest ${currentTheme.subtext}`}>{dateText}</p>
+                      )}
+                      <p className={`text-[8px] font-bold tracking-widest pt-1 ${currentTheme.subtext}`}>
+                        SNAP TOGETHER PHOTOBOOTH
+                      </p>
+                    </div>
+                  </div>
+
+                  {config.layout === 'film8' && (
+                    <div className="flex flex-col justify-between py-1 px-1 shrink-0 gap-3">
+                      {Array.from({ length: 18 }).map((_, i) => (
+                        <div
+                          key={`r8-${i}`}
+                          className={`w-2.5 h-4 rounded-[3px] border ${
+                            isLightFrame ? 'bg-zinc-900/20 border-black/15' : 'bg-slate-950/95 border-white/20'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {config.stickers.map((s) => (
+                  <span
+                    key={s.id}
+                    className="absolute select-none pointer-events-none drop-shadow-md"
+                    style={{
+                      left: `${s.x}%`,
+                      top: `${s.y}%`,
+                      fontSize: `${s.size}px`,
+                      transform: 'translate(-50%, -50%)',
+                    }}
+                  >
+                    {s.emoji}
+                  </span>
+                ))}
+              </div>
+            ) : config.layout === 'strip' ? (
               <div
                 className={`relative w-full max-w-[340px] ${currentTheme.bg} p-5 rounded-2xl border ${currentTheme.border} shadow-2xl transition-all duration-300`}
               >
-                {/* Header text */}
                 {config.headerText && (
-                  <div
-                    className={`text-center font-bold tracking-[0.25em] text-sm mb-4 ${currentTheme.text}`}
-                  >
+                  <div className={`text-center font-bold tracking-[0.25em] text-sm mb-4 ${currentTheme.text}`}>
                     {config.headerText.toUpperCase()}
                   </div>
                 )}
-
-                {/* 4 Photos Vertical */}
                 <div className="space-y-3">
-                  {photos.slice(0, 4).map((photo, index) => (
+                  {activePhotos.slice(0, 4).map((photo, index) => (
                     <div
                       key={index}
                       className="relative w-full aspect-[4/3] rounded-lg overflow-hidden bg-black/10 border border-black/5 shadow-inner"
@@ -378,8 +538,6 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                     </div>
                   ))}
                 </div>
-
-                {/* Footer text */}
                 <div className="mt-5 text-center space-y-1">
                   {config.footerText && (
                     <p className={`font-serif italic text-base font-semibold ${currentTheme.text}`}>
@@ -387,14 +545,12 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                     </p>
                   )}
                   {config.showDate && (
-                    <p className={`font-mono text-[11px] tracking-widest ${currentTheme.subtext}`}>
-                      ★ {new Date().toLocaleDateString('tr-TR')} • {new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ★
-                    </p>
+                    <p className={`font-mono text-[11px] tracking-widest ${currentTheme.subtext}`}>{dateText}</p>
                   )}
-
+                  <p className={`text-[9px] font-bold tracking-widest pt-2 ${currentTheme.subtext}`}>
+                    SNAP TOGETHER PHOTOBOOTH
+                  </p>
                 </div>
-
-                {/* Stickers rendered overlay */}
                 {config.stickers.map((s) => (
                   <span
                     key={s.id}
@@ -411,39 +567,29 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                 ))}
               </div>
             ) : config.layout === 'film' ? (
-              /* Classic 35mm Side-Perforated Film Strip Preview */
               <div className="relative w-full max-w-[360px]">
-                {/* Film strip container */}
                 <div
                   className={`relative flex ${currentTheme.bg} rounded-xl border ${currentTheme.border} shadow-2xl transition-all duration-300 overflow-hidden py-4 px-1.5`}
                 >
-                  {/* Left Sprocket Holes Column */}
                   <div className="flex flex-col justify-between py-1 px-1 shrink-0 gap-3">
                     {Array.from({ length: 18 }).map((_, i) => (
                       <div
                         key={`left-${i}`}
                         className={`w-2.5 h-4 rounded-[3px] border ${
-                          config.frameColor === 'white' || config.frameColor === 'cream' || config.frameColor === 'pink'
-                            ? 'bg-zinc-900/20 border-black/15'
-                            : 'bg-slate-950/95 border-white/20'
+                          isLightFrame ? 'bg-zinc-900/20 border-black/15' : 'bg-slate-950/95 border-white/20'
                         }`}
                       />
                     ))}
                   </div>
-
-                  {/* Center Film Content */}
                   <div className="flex-1 px-2.5">
-                    {/* Header text */}
                     {config.headerText && (
                       <div className={`text-center font-bold tracking-[0.25em] text-xs mb-3 ${currentTheme.text}`}>
                         {config.headerText.toUpperCase()}
                       </div>
                     )}
-
-                    {/* 4 Photos Vertical */}
                     <div className="space-y-3">
-                      {photos.slice(0, 4).map((photo, index) => (
-                        <div key={index} className="relative">
+                      {activePhotos.slice(0, 4).map((photo, index) => (
+                        <div key={index}>
                           <div className="relative w-full aspect-[4/3] rounded-[3px] overflow-hidden bg-black/20 border border-black/40 shadow-inner">
                             <img
                               src={photo}
@@ -452,7 +598,6 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                               style={{ filter: FILTER_CSS_MAP[config.filter] }}
                             />
                           </div>
-                          {/* Kodak-style Frame number */}
                           <div className={`flex justify-between items-center mt-0.5 px-0.5 text-[8px] font-mono ${currentTheme.subtext}`}>
                             <span>KODAK 400</span>
                             <span>{index + 1}A</span>
@@ -460,8 +605,6 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                         </div>
                       ))}
                     </div>
-
-                    {/* Footer text */}
                     <div className="mt-4 text-center space-y-1 pb-1">
                       {config.footerText && (
                         <p className={`font-serif italic text-base font-semibold ${currentTheme.text}`}>
@@ -469,30 +612,24 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                         </p>
                       )}
                       {config.showDate && (
-                        <p className={`font-mono text-[10px] tracking-widest ${currentTheme.subtext}`}>
-                          ★ {new Date().toLocaleDateString('tr-TR')} • {new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ★
-                        </p>
+                        <p className={`font-mono text-[10px] tracking-widest ${currentTheme.subtext}`}>{dateText}</p>
                       )}
-
+                      <p className={`text-[8px] font-bold tracking-widest pt-1 ${currentTheme.subtext}`}>
+                        SNAP TOGETHER PHOTOBOOTH
+                      </p>
                     </div>
                   </div>
-
-                  {/* Right Sprocket Holes Column */}
                   <div className="flex flex-col justify-between py-1 px-1 shrink-0 gap-3">
                     {Array.from({ length: 18 }).map((_, i) => (
                       <div
                         key={`right-${i}`}
                         className={`w-2.5 h-4 rounded-[3px] border ${
-                          config.frameColor === 'white' || config.frameColor === 'cream' || config.frameColor === 'pink'
-                            ? 'bg-zinc-900/20 border-black/15'
-                            : 'bg-slate-950/95 border-white/20'
+                          isLightFrame ? 'bg-zinc-900/20 border-black/15' : 'bg-slate-950/95 border-white/20'
                         }`}
                       />
                     ))}
                   </div>
                 </div>
-
-                {/* Stickers rendered overlay */}
                 {config.stickers.map((s) => (
                   <span
                     key={s.id}
@@ -509,22 +646,16 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                 ))}
               </div>
             ) : (
-              /* 2x2 Kare Grid Preview */
               <div
                 className={`relative w-full max-w-[480px] ${currentTheme.bg} p-6 rounded-3xl border ${currentTheme.border} shadow-2xl transition-all duration-300`}
               >
-                {/* Header text */}
                 {config.headerText && (
-                  <div
-                    className={`text-center font-bold tracking-[0.28em] text-base mb-5 ${currentTheme.text}`}
-                  >
+                  <div className={`text-center font-bold tracking-[0.28em] text-base mb-5 ${currentTheme.text}`}>
                     {config.headerText.toUpperCase()}
                   </div>
                 )}
-
-                {/* 2x2 Grid */}
                 <div className="grid grid-cols-2 gap-3.5">
-                  {photos.slice(0, 4).map((photo, index) => (
+                  {activePhotos.slice(0, 4).map((photo, index) => (
                     <div
                       key={index}
                       className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-black/10 border border-black/5 shadow-inner"
@@ -538,8 +669,6 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                     </div>
                   ))}
                 </div>
-
-                {/* Footer text */}
                 <div className="mt-6 text-center space-y-1">
                   {config.footerText && (
                     <p className={`font-serif italic text-lg font-semibold ${currentTheme.text}`}>
@@ -547,14 +676,12 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({ phot
                     </p>
                   )}
                   {config.showDate && (
-                    <p className={`font-mono text-xs tracking-widest ${currentTheme.subtext}`}>
-                      ★ {new Date().toLocaleDateString('tr-TR')} • {new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ★
-                    </p>
+                    <p className={`font-mono text-xs tracking-widest ${currentTheme.subtext}`}>{dateText}</p>
                   )}
-
+                  <p className={`text-[10px] font-bold tracking-widest pt-2 ${currentTheme.subtext}`}>
+                    SNAP TOGETHER PHOTOBOOTH
+                  </p>
                 </div>
-
-                {/* Stickers rendered overlay */}
                 {config.stickers.map((s) => (
                   <span
                     key={s.id}

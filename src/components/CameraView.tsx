@@ -8,6 +8,7 @@ import {
   Mic,
   MicOff,
   Sparkles,
+  RotateCcw,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { playCountdownBeep, playShutterSound } from '../utils/soundEffects';
@@ -37,6 +38,8 @@ interface CameraViewProps {
   isHost?: boolean;
   onSendMessage?: (msg: any) => void;
   incomingShot?: { photo: string; shotIndex: number } | null;
+  existingPhotos?: string[];
+  retakeHalf?: 'all' | 'first' | 'second' | null;
 }
 
 
@@ -53,6 +56,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
   isHost: _isHost,
   onSendMessage: _onSendMessage,
   incomingShot: _incomingShot,
+  existingPhotos = [],
+  retakeHalf = null,
 }: CameraViewProps) => {
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const localOverlayRef = useRef<HTMLCanvasElement>(null);
@@ -85,11 +90,14 @@ export const CameraView: React.FC<CameraViewProps> = ({
     detectForVideo: detectHandsForVideo,
   } = useHandLandmarker(activeEffect === 'hearteyes');
 
-  // Capture sequence state
+  // Capture sequence state (4+4 = 8 total shots)
   const [isCapturing, setIsCapturing] = useState<boolean>(false);
-  const [currentShot, setCurrentShot] = useState<number>(0); // 1 to 4
+  const [currentShot, setCurrentShot] = useState<number>(0); // 1 to 8
+  const [totalTargetShots, setTotalTargetShots] = useState<number>(8);
   const [countdown, setCountdown] = useState<number | null>(null);
-  const [capturedPhotos, setCapturedPhotos] = useState<string[]>([]);
+  const [capturedPhotos, setCapturedPhotos] = useState<string[]>(() =>
+    existingPhotos.length > 0 ? [...existingPhotos] : []
+  );
   const [statusMessage, setStatusMessage] = useState<string>('Hazır');
 
   // Start Front Camera directly
@@ -553,66 +561,85 @@ const captureWithFlash = async (): Promise<string> => {
   return data;
 };
 
-  // Run the 4 consecutive shots sequence
-  const start4ShotSequence = useCallback(async () => {
-    if (isCapturing) return;
+  // Run 4+4 (8-shot) or single-half retake sequence
+  const startCaptureSequence = useCallback(
+    async (target: 'all' | 'first' | 'second' = 'all') => {
+      if (isCapturing) return;
 
-    if (onTriggerCaptureBroadcast) {
-      onTriggerCaptureBroadcast();
-    }
-
-    setIsCapturing(true);
-    setCapturedPhotos([]);
-    const photos: string[] = [];
-
-    // Helper sleep
-    const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));
-
-    for (let shotIndex = 1; shotIndex <= 4; shotIndex++) {
-      setCurrentShot(shotIndex);
-      setStatusMessage(`Poz ${shotIndex}/4 hazırlanıyor...`);
-
-      // 3-2-1 Countdown
-      for (let c = 3; c >= 1; c--) {
-        setCountdown(c);
-        playCountdownBeep(c === 1);
-        await delay(900);
+      if (onTriggerCaptureBroadcast) {
+        onTriggerCaptureBroadcast();
       }
 
-      setCountdown(null);
+      setIsCapturing(true);
 
-      // Flash + Capture using helper
-      playShutterSound();
-      const photoData = await captureWithFlash();
-      photos.push(photoData);
-      setCapturedPhotos([...photos]);
-
-      // Brief pause after flash
-
-      // Pause between shots (except after the 4th shot)
-      if (shotIndex < 4) {
-        setStatusMessage(`Harika! Sıradaki poz (${shotIndex + 1}/4) için hazırlan...`);
-        await delay(2200);
+      // Prepare 8-slot array preserving the untouched half when retaking one half
+      const slots: string[] = Array.from({ length: 8 }, (_, idx) => capturedPhotos[idx] || '');
+      if (target === 'all') {
+        slots.fill('');
+      } else if (target === 'first') {
+        for (let i = 0; i < 4; i++) slots[i] = '';
+      } else if (target === 'second') {
+        for (let i = 4; i < 8; i++) slots[i] = '';
       }
-    }
+      setCapturedPhotos([...slots]);
 
-    // Sequence completed!
-    setStatusMessage('Tüm çekimler tamamlandı!');
-    confetti({
-      particleCount: 90,
-      spread: 70,
-      origin: { y: 0.6 },
-    });
+      const startIdx = target === 'second' ? 4 : 0;
+      const endIdx = target === 'first' ? 3 : 7;
+      setTotalTargetShots(target === 'all' ? 8 : 4);
 
-    await delay(800);
-    setIsCapturing(false);
-    onPhotosComplete(photos);
-  }, [isCapturing, isFlashEnabled, mode, isDuoConnected, onPhotosComplete, onTriggerCaptureBroadcast]);
+      const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+      for (let i = startIdx; i <= endIdx; i++) {
+        const shotNumber = i + 1;
+        setCurrentShot(shotNumber);
+        const halfLabel = shotNumber <= 4 ? '1. Yarı' : '2. Yarı';
+        setStatusMessage(`${halfLabel} • Poz ${shotNumber}/8 hazırlanıyor...`);
+
+        // 3-2-1 Countdown
+        for (let c = 3; c >= 1; c--) {
+          setCountdown(c);
+          playCountdownBeep(c === 1);
+          await delay(850);
+        }
+
+        setCountdown(null);
+
+        // Flash + Capture
+        playShutterSound();
+        const photoData = await captureWithFlash();
+        slots[i] = photoData;
+        setCapturedPhotos([...slots]);
+
+        // Pause between shots
+        if (i < endIdx) {
+          if (target === 'all' && i === 3) {
+            setStatusMessage('1. Yarı bitti! 2. Yarı başlıyor (5–8)...');
+            await delay(2400);
+          } else {
+            setStatusMessage(`Harika! Sıradaki poz (${shotNumber + 1}/8) için hazırlan...`);
+            await delay(1900);
+          }
+        }
+      }
+
+      setStatusMessage('Tüm çekimler tamamlandı!');
+      confetti({
+        particleCount: 95,
+        spread: 75,
+        origin: { y: 0.6 },
+      });
+
+      await delay(700);
+      setIsCapturing(false);
+      onPhotosComplete(slots.filter(Boolean));
+    },
+    [isCapturing, isFlashEnabled, mode, isDuoConnected, capturedPhotos, onPhotosComplete, onTriggerCaptureBroadcast]
+  );
 
   // Listen to external capture trigger from remote peer
   useEffect(() => {
     if (externalCaptureTrigger && !isCapturing) {
-      start4ShotSequence();
+      startCaptureSequence('all');
     }
   }, [externalCaptureTrigger]);
 
@@ -1000,11 +1027,11 @@ const captureWithFlash = async (): Promise<string> => {
           </div>
         )}
 
-        {/* Current Shot Badge (e.g. 1/4) */}
+        {/* Current Shot Badge (e.g. 1/8) */}
         {isCapturing && (
           <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 bg-rose-600/90 backdrop-blur-md text-white font-bold text-xs px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full shadow-lg border border-white/30 flex items-center gap-1.5 animate-pulse">
             <Camera size={13} />
-            <span>Kare {currentShot} / 4</span>
+            <span>Kare {currentShot} / {totalTargetShots === 8 ? 8 : 8}</span>
           </div>
         )}
 
@@ -1031,8 +1058,8 @@ const captureWithFlash = async (): Promise<string> => {
       </div>
 
       {/* Snapchat-style Face-Tracking AR Effects Bar */}
-      <div className="w-full mt-3">
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <div className="w-full mt-3.5 bg-slate-900/70 backdrop-blur-xl border border-white/[0.08] rounded-2xl p-2 shadow-lg">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-1">
           {FACE_EFFECTS.map((effect) => {
             const isSelected = activeEffect === effect.id;
             return (
@@ -1041,62 +1068,133 @@ const captureWithFlash = async (): Promise<string> => {
                 type="button"
                 disabled={isCapturing}
                 onClick={() => setActiveEffect(effect.id)}
-                className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl text-xs font-semibold border transition-all ${
+                className={`shrink-0 flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl transition-all ${
                   isSelected
-                    ? 'bg-rose-500/20 border-rose-500 text-white shadow-md shadow-rose-500/15 scale-[1.03]'
-                    : 'bg-slate-900/90 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
+                    ? 'bg-gradient-to-b from-rose-500/25 to-pink-500/15 ring-2 ring-rose-500 text-white scale-[1.04] shadow-md shadow-rose-500/20'
+                    : 'bg-slate-950/70 hover:bg-slate-800/80 text-slate-300 border border-white/[0.06]'
                 } disabled:opacity-50`}
               >
-                <span className="text-base leading-none">{effect.emoji}</span>
-                <span>{effect.label}</span>
+                <span className="w-9 h-9 rounded-full bg-slate-900/90 flex items-center justify-center text-lg shadow-inner border border-white/10">
+                  {effect.emoji}
+                </span>
+                <span className="text-[11px] font-semibold leading-none">{effect.label}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Captured 4 Mini Thumbnails & Shutter Button */}
-      <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 mt-3 sm:mt-5">
-        {/* 4 Photo Progress Slots (Centered on mobile) */}
-        <div className="flex items-center justify-center gap-2 sm:gap-2.5">
-          {[0, 1, 2, 3].map((idx) => {
-            const photo = capturedPhotos[idx];
+      {/* 4+4 Photo Slots & Capture / Half-Retake Controls */}
+      <div className="w-full mt-3.5 bg-slate-900/70 backdrop-blur-xl border border-white/[0.08] rounded-2xl p-3 sm:p-4 shadow-xl space-y-3.5">
+        {/* Two 4-shot halves */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[
+            { label: '1. Yarı (1–4)', start: 0, key: 'first' as const },
+            { label: '2. Yarı (5–8)', start: 4, key: 'second' as const },
+          ].map((half) => {
+            const isHighlighted = retakeHalf === half.key;
             return (
               <div
-                key={idx}
-                className={`relative w-12 h-12 sm:w-16 sm:h-16 rounded-xl border overflow-hidden flex items-center justify-center transition-all ${
-                  photo
-                    ? 'border-rose-500 ring-2 ring-rose-500/30'
-                    : currentShot === idx + 1 && isCapturing
-                    ? 'border-rose-400 bg-rose-500/10 animate-pulse'
-                    : 'border-slate-800 bg-slate-900/60'
+                key={half.key}
+                className={`p-2.5 rounded-xl border transition ${
+                  isHighlighted
+                    ? 'bg-rose-500/10 border-rose-500/50 ring-1 ring-rose-500/30'
+                    : 'bg-slate-950/60 border-white/[0.06]'
                 }`}
               >
-                {photo ? (
-                  <img src={photo} alt={`Kare ${idx + 1}`} className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-xs font-bold text-slate-500">{idx + 1}</span>
-                )}
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    {half.label}
+                  </span>
+                  {capturedPhotos.some(Boolean) && !isCapturing && (
+                    <button
+                      type="button"
+                      onClick={() => startCaptureSequence(half.key)}
+                      className="text-[11px] font-semibold text-rose-300 hover:text-white flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/25 transition"
+                    >
+                      <RotateCcw size={11} />
+                      <span>Tekrar Çek</span>
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[0, 1, 2, 3].map((offset) => {
+                    const idx = half.start + offset;
+                    const photo = capturedPhotos[idx];
+                    return (
+                      <div
+                        key={idx}
+                        className={`relative aspect-square rounded-lg border overflow-hidden flex items-center justify-center transition-all ${
+                          photo
+                            ? 'border-rose-500/70 ring-1 ring-rose-500/30'
+                            : currentShot === idx + 1 && isCapturing
+                            ? 'border-rose-400 bg-rose-500/15 animate-pulse'
+                            : 'border-slate-800 bg-slate-900/70'
+                        }`}
+                      >
+                        {photo ? (
+                          <img src={photo} alt={`Kare ${idx + 1}`} className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-xs font-bold text-slate-500">{idx + 1}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
         </div>
 
-        {/* Large Shutter Button (Full width on mobile, auto on desktop) */}
-        <div className="w-full sm:w-auto">
-          <button
-            disabled={isCapturing || hasCameraPermission === false}
-            onClick={start4ShotSequence}
-            className={`w-full sm:w-auto flex items-center justify-center gap-2.5 px-6 py-3.5 sm:px-8 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base transition-all shadow-xl ${
-              isCapturing
-                ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
-                : 'bg-gradient-to-r from-rose-500 via-pink-500 to-rose-600 hover:from-rose-400 hover:to-pink-500 text-white shadow-rose-500/30 hover:scale-[1.02] active:scale-95'
-            }`}
-          >
-            <Camera size={19} className={isCapturing ? 'animate-spin' : ''} />
-            <span>{isCapturing ? `Çekiliyor (${currentShot}/4)...` : '4 Kare Çekimi Başlat'}</span>
-            <Sparkles size={16} className="text-amber-300 animate-pulse" />
-          </button>
+        {/* Action Buttons Row */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          {retakeHalf === 'first' || retakeHalf === 'second' ? (
+            <>
+              <button
+                disabled={isCapturing || hasCameraPermission === false}
+                onClick={() => startCaptureSequence(retakeHalf)}
+                className={`w-full sm:flex-1 flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl font-extrabold text-sm sm:text-base transition-all shadow-xl ${
+                  isCapturing
+                    ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
+                    : 'bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-600 hover:from-rose-400 hover:to-fuchsia-500 text-white shadow-rose-500/30 hover:scale-[1.01] active:scale-95'
+                }`}
+              >
+                <Camera size={19} className={isCapturing ? 'animate-spin' : ''} />
+                <span>
+                  {isCapturing
+                    ? `Çekiliyor (${currentShot}/8)...`
+                    : retakeHalf === 'first'
+                    ? '1. Yarıyı Tekrar Çek (1–4)'
+                    : '2. Yarıyı Tekrar Çek (5–8)'}
+                </span>
+                <Sparkles size={16} className="text-amber-300 animate-pulse" />
+              </button>
+              <button
+                disabled={isCapturing || hasCameraPermission === false}
+                onClick={() => startCaptureSequence('all')}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl font-bold text-xs sm:text-sm bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition disabled:opacity-50"
+              >
+                <RotateCcw size={15} />
+                <span>8 Kareyi Sıfırdan Çek</span>
+              </button>
+            </>
+          ) : (
+            <button
+              disabled={isCapturing || hasCameraPermission === false}
+              onClick={() => startCaptureSequence('all')}
+              className={`w-full sm:w-auto sm:min-w-[300px] flex items-center justify-center gap-2.5 px-7 py-3.5 sm:py-4 rounded-2xl font-extrabold text-sm sm:text-base transition-all shadow-xl ${
+                isCapturing
+                  ? 'bg-slate-800 text-slate-400 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-600 hover:from-rose-400 hover:to-fuchsia-500 text-white shadow-rose-500/30 hover:scale-[1.02] active:scale-95'
+              }`}
+            >
+              <Camera size={19} className={isCapturing ? 'animate-spin' : ''} />
+              <span>
+                {isCapturing ? `Çekiliyor (${currentShot}/8)...` : '8 Kare Çekimi Başlat (4+4)'}
+              </span>
+              <Sparkles size={16} className="text-amber-300 animate-pulse" />
+            </button>
+          )}
         </div>
       </div>
     </div>
