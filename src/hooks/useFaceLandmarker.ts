@@ -6,6 +6,11 @@ const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/was
 const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
+export interface FaceTrackingResult {
+  faceLandmarks: FaceLandmark[][];
+  matrices: Float32Array[];
+}
+
 export function useFaceLandmarker(enabled: boolean) {
   const landmarkerRef = useRef<FaceLandmarker | null>(null);
   const [isModelLoading, setIsModelLoading] = useState(false);
@@ -27,30 +32,30 @@ export function useFaceLandmarker(enabled: boolean) {
         if (cancelled) return;
 
         let instance: FaceLandmarker;
+        const options = {
+          runningMode: 'VIDEO' as const,
+          numFaces: 2,
+          outputFacialTransformationMatrixes: true,
+          minFaceDetectionConfidence: 0.5,
+          minFacePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5,
+        };
+
         try {
           instance = await FaceLandmarker.createFromOptions(vision, {
             baseOptions: {
               modelAssetPath: MODEL_URL,
               delegate: 'GPU',
             },
-            runningMode: 'VIDEO',
-            numFaces: 2,
-            minFaceDetectionConfidence: 0.5,
-            minFacePresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
+            ...options,
           });
         } catch {
-          // Fallback to CPU delegate if WebGL/GPU fails on older devices
           instance = await FaceLandmarker.createFromOptions(vision, {
             baseOptions: {
               modelAssetPath: MODEL_URL,
               delegate: 'CPU',
             },
-            runningMode: 'VIDEO',
-            numFaces: 2,
-            minFaceDetectionConfidence: 0.5,
-            minFacePresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
+            ...options,
           });
         }
 
@@ -88,20 +93,25 @@ export function useFaceLandmarker(enabled: boolean) {
     };
   }, []);
 
-  const detectForVideo = useCallback((video: HTMLVideoElement): FaceLandmark[][] | null => {
+  const detectForVideo = useCallback((video: HTMLVideoElement): FaceTrackingResult | null => {
     const landmarker = landmarkerRef.current;
     if (!landmarker || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
       return null;
     }
 
     const now = performance.now();
-    // MediaPipe requires strictly increasing timestamps
     const timestamp = now > lastTimestampRef.current ? now : lastTimestampRef.current + 1;
     lastTimestampRef.current = timestamp;
 
     try {
       const result = landmarker.detectForVideo(video, timestamp);
-      return result.faceLandmarks || [];
+      const matrices = (result.facialTransformationMatrixes || []).map(
+        (m) => new Float32Array(m.data)
+      );
+      return {
+        faceLandmarks: result.faceLandmarks || [],
+        matrices,
+      };
     } catch {
       return null;
     }

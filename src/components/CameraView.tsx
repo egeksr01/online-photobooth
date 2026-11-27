@@ -13,6 +13,7 @@ import confetti from 'canvas-confetti';
 import { playCountdownBeep, playShutterSound } from '../utils/soundEffects';
 import { useFaceLandmarker } from '../hooks/useFaceLandmarker';
 import { useHandLandmarker } from '../hooks/useHandLandmarker';
+import { Crown3DRenderer } from '../utils/crown3D';
 import {
   FACE_EFFECTS,
   drawFaceEffects,
@@ -59,6 +60,8 @@ export const CameraView: React.FC<CameraViewProps> = ({
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const localLandmarksRef = useRef<FaceLandmark[][]>([]);
+  const localMatricesRef = useRef<Float32Array[]>([]);
+  const crown3DRef = useRef<Crown3DRenderer | null>(null);
   const lastHandsRef = useRef<any>(null);
   const missingHandsFramesRef = useRef(0);
   const gestureActiveRef = useRef(false);
@@ -350,19 +353,37 @@ export const CameraView: React.FC<CameraViewProps> = ({
       ctx.restore();
 
       if (activeEffectRef.current !== 'none' && localLandmarksRef.current.length > 0) {
-        drawFaceEffects(
-          ctx,
-          localLandmarksRef.current,
-          activeEffectRef.current,
-          localVideo.videoWidth,
-          localVideo.videoHeight,
-          0,
-          0,
-          canvas.width,
-          canvas.height,
-          true,
-          performance.now()
-        );
+        if (activeEffectRef.current === 'crown') {
+          if (!crown3DRef.current) {
+            crown3DRef.current = new Crown3DRenderer();
+          }
+          const crownCanvas = crown3DRef.current.render(
+            localLandmarksRef.current[0],
+            localMatricesRef.current[0] || null,
+            localVideo.videoWidth,
+            localVideo.videoHeight,
+            canvas.width,
+            canvas.height,
+            true
+          );
+          if (crownCanvas) {
+            ctx.drawImage(crownCanvas, 0, 0, canvas.width, canvas.height);
+          }
+        } else {
+          drawFaceEffects(
+            ctx,
+            localLandmarksRef.current,
+            activeEffectRef.current,
+            localVideo.videoWidth,
+            localVideo.videoHeight,
+            0,
+            0,
+            canvas.width,
+            canvas.height,
+            true,
+            performance.now()
+          );
+        }
       }
 
       // Draw hand heart on captured photo too
@@ -427,19 +448,37 @@ export const CameraView: React.FC<CameraViewProps> = ({
       ctx.restore();
 
       if (activeEffectRef.current !== 'none' && localLandmarksRef.current.length > 0) {
-        drawFaceEffects(
-          ctx,
-          localLandmarksRef.current,
-          activeEffectRef.current,
-          localVideo.videoWidth,
-          localVideo.videoHeight,
-          0,
-          0,
-          halfWidth,
-          canvas.height,
-          true,
-          performance.now()
-        );
+        if (activeEffectRef.current === 'crown') {
+          if (!crown3DRef.current) {
+            crown3DRef.current = new Crown3DRenderer();
+          }
+          const crownCanvas = crown3DRef.current.render(
+            localLandmarksRef.current[0],
+            localMatricesRef.current[0] || null,
+            localVideo.videoWidth,
+            localVideo.videoHeight,
+            halfWidth,
+            canvas.height,
+            true
+          );
+          if (crownCanvas) {
+            ctx.drawImage(crownCanvas, 0, 0, halfWidth, canvas.height);
+          }
+        } else {
+          drawFaceEffects(
+            ctx,
+            localLandmarksRef.current,
+            activeEffectRef.current,
+            localVideo.videoWidth,
+            localVideo.videoHeight,
+            0,
+            0,
+            halfWidth,
+            canvas.height,
+            true,
+            performance.now()
+          );
+        }
       }
     }
 
@@ -609,31 +648,51 @@ const captureWithFlash = async (): Promise<string> => {
 
           const detected = detectForVideo(video);
           if (detected !== null) {
-            if (detected.length > 0) {
+            if (detected.faceLandmarks.length > 0) {
               localLandmarksRef.current = smoothLandmarks(
                 localLandmarksRef.current.length > 0 ? localLandmarksRef.current : null,
-                detected,
+                detected.faceLandmarks,
                 0.5
               );
+              localMatricesRef.current = detected.matrices;
             } else {
               localLandmarksRef.current = [];
+              localMatricesRef.current = [];
             }
           }
 
           if (localLandmarksRef.current.length > 0) {
-            drawFaceEffects(
-              ctx,
-              localLandmarksRef.current,
-              activeEffect,
-              video.videoWidth,
-              video.videoHeight,
-              0,
-              0,
-              canvas.width,
-              canvas.height,
-              true,
-              timeMs
-            );
+            if (activeEffect === 'crown') {
+              if (!crown3DRef.current) {
+                crown3DRef.current = new Crown3DRenderer();
+              }
+              const crownCanvas = crown3DRef.current.render(
+                localLandmarksRef.current[0],
+                localMatricesRef.current[0] || null,
+                video.videoWidth,
+                video.videoHeight,
+                canvas.width,
+                canvas.height,
+                true
+              );
+              if (crownCanvas) {
+                ctx.drawImage(crownCanvas, 0, 0, canvas.width, canvas.height);
+              }
+            } else {
+              drawFaceEffects(
+                ctx,
+                localLandmarksRef.current,
+                activeEffect,
+                video.videoWidth,
+                video.videoHeight,
+                0,
+                0,
+                canvas.width,
+                canvas.height,
+                true,
+                timeMs
+              );
+            }
           }
 
           // Hand-gesture heart for the love filter
@@ -708,6 +767,16 @@ const captureWithFlash = async (): Promise<string> => {
     rafId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(rafId);
   }, [activeEffect, isFaceModelReady, detectForVideo, mode, isDuoConnected]);
+
+  // Clean up Three.js WebGL context on unmount
+  useEffect(() => {
+    return () => {
+      if (crown3DRef.current) {
+        crown3DRef.current.dispose();
+        crown3DRef.current = null;
+      }
+    };
+  }, []);
 
   return (
     <div className="relative w-full max-w-5xl mx-auto px-4 py-4 flex flex-col items-center">
