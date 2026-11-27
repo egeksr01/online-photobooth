@@ -844,19 +844,22 @@ const captureWithFlash = async (): Promise<string> => {
                 thumbTipsDist < avgSize * 0.7 &&
                 indexAboveThumbs;
             } else if (hands && hands.length === 1 && hands[0].length >= 21) {
-              // Strict One-Hand Korean Finger Heart: thumb & index tips actually touching/crossed + other 3 fingers folded
+              // One-Hand Korean Finger Heart (🫰): thumb & index crossed/pinched upright + other 3 fingers folded
               const h = hands[0];
               const handSize = Math.max(0.05, Math.hypot(h[0].x - h[9].x, h[0].y - h[9].y));
-              const tipsDist = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y);
-              const thumbNearIndexJoint = Math.hypot(h[4].x - h[7].x, h[4].y - h[7].y) < handSize * 0.42;
-              const indexUp = h[8].y < h[5].y;
+              const tipToTip = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y);
+              const thumbIpToIndexPip = Math.hypot(h[3].x - h[6].x, h[3].y - h[6].y);
+              const thumbTipToIndexPip = Math.hypot(h[4].x - h[6].x, h[4].y - h[6].y);
+              const crossedOrPinched =
+                Math.min(tipToTip, thumbIpToIndexPip, thumbTipToIndexPip) < handSize * 0.65;
+              // Both thumb and index tips raised above knuckles (rejects C-shape / sideways claw)
+              const bothRaised = h[4].y < h[5].y && h[8].y < h[5].y;
               const middleFolded = h[12].y > h[10].y;
               const ringFolded = h[16].y > h[14].y;
               const pinkyFolded = h[20].y > h[18].y;
               gestureOk =
-                tipsDist < handSize * 0.34 &&
-                thumbNearIndexJoint &&
-                indexUp &&
+                crossedOrPinched &&
+                bothRaised &&
                 middleFolded &&
                 ringFolded &&
                 pinkyFolded;
