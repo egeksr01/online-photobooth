@@ -5,7 +5,7 @@ import type { FaceEffectId } from '../types/photobooth';
 export type AR3DEffectId = Exclude<FaceEffectId, 'none' | 'hearteyes'>;
 
 export function is3DEffect(id: FaceEffectId): id is AR3DEffectId {
-  return id !== 'none' && id !== 'hearteyes';
+  return id === 'crown';
 }
 
 /**
