@@ -11,7 +11,7 @@ export const FACE_EFFECTS: FaceEffectOption[] = [
   { id: 'dog', label: 'Köpek', emoji: '🐶' },
   { id: 'rainbow', label: 'Gökkuşağı', emoji: '🌈' },
   { id: 'butterfly', label: 'Kelebek', emoji: '🦋' },
-  { id: 'cat', label: 'Kedi', emoji: '🐱' },
+  { id: 'laser', label: 'Lazer', emoji: '⚡' },
   { id: 'hearteyes', label: 'Aşk', emoji: '😍' },
   { id: 'glasses', label: 'Gözlük', emoji: '🕶️' },
   { id: 'crown', label: 'Taç', emoji: '👑' },
@@ -265,18 +265,17 @@ export function drawFaceEffects(
       );
     } else if (effectId === 'butterfly') {
       drawButterflyEffect(ctx, map, eyeDist, angle);
-    } else if (effectId === 'cat') {
-      drawCatEffect(
+    } else if (effectId === 'laser') {
+      drawLaserEyesEffect(
         ctx,
-        eyeCenter,
         leftEye,
         rightEye,
-        forehead,
-        chin,
         eyeDist,
-        faceWidth,
-        faceHeight,
-        angle
+        mouthOpenRatio,
+        angle,
+        destW,
+        destH,
+        timeMs
       );
     } else if (effectId === 'hearteyes') {
       drawHeartEyesEffect(
@@ -717,47 +716,106 @@ function drawBlueMonarchButterfly(
   ctx.restore();
 }
 
-let cachedCatMaskImg: HTMLImageElement | null = null;
-let catMaskLoaded = false;
-
-function getCatMaskImage(): HTMLImageElement | null {
-  if (typeof window === 'undefined') return null;
-  if (!cachedCatMaskImg) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      catMaskLoaded = true;
-    };
-    img.src = '/filters/cat-mask.png';
-    cachedCatMaskImg = img;
-  }
-  return catMaskLoaded ? cachedCatMaskImg : null;
-}
-
 /**
- * Photorealistic Fluffy Tabby Cat Head Mask + Pink Flower Sprout (matches reference image)
+ * Glowing Golden-Orange Laser Eyes Beams (matches reference image)
+ * Shoots volumetric golden-white beams from both eyes; supercharges when mouth opens!
  */
-function drawCatEffect(
+function drawLaserEyesEffect(
   ctx: CanvasRenderingContext2D,
-  eyeCenter: { x: number; y: number },
-  _leftEye: { x: number; y: number },
-  _rightEye: { x: number; y: number },
-  _forehead: { x: number; y: number },
-  _chin: { x: number; y: number },
+  leftEye: { x: number; y: number },
+  rightEye: { x: number; y: number },
   eyeDist: number,
-  faceWidth: number,
-  faceHeight: number,
-  angle: number
+  mouthOpenRatio: number,
+  angle: number,
+  destW: number,
+  destH: number,
+  timeMs: number
 ) {
-  const img = getCatMaskImage();
-  if (!img) return;
-
-  const maskSize = Math.max(faceWidth * 1.72, faceHeight * 1.48, eyeDist * 3.6);
+  const power = mouthOpenRatio > 0.045 ? 1.38 : 1.0;
+  const flicker = 0.94 + 0.06 * Math.sin(timeMs * 0.035);
+  const beamLength = Math.hypot(destW, destH) * 1.15;
 
   ctx.save();
-  ctx.translate(eyeCenter.x, eyeCenter.y);
-  ctx.rotate(angle);
-  ctx.drawImage(img, -maskSize / 2, -maskSize * 0.52, maskSize, maskSize);
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Left eye shoots up-left (-145°), Right eye shoots up-right (-45°)
+  const beams = [
+    { eye: leftEye, dirAngle: angle - Math.PI * 0.81 },
+    { eye: rightEye, dirAngle: angle - Math.PI * 0.27 },
+  ];
+
+  beams.forEach(({ eye, dirAngle }) => {
+    ctx.save();
+    ctx.translate(eye.x, eye.y);
+
+    // 1. Intense fiery radial glow around the eye socket
+    const eyeGlowR = eyeDist * 0.85 * power * flicker;
+    const eyeGrad = ctx.createRadialGradient(0, 0, eyeDist * 0.04, 0, 0, eyeGlowR);
+    eyeGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    eyeGrad.addColorStop(0.22, 'rgba(254, 240, 138, 0.92)');
+    eyeGrad.addColorStop(0.5, 'rgba(249, 115, 22, 0.55)');
+    eyeGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
+    ctx.fillStyle = eyeGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, eyeGlowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Expanding volumetric laser cone (outer orange aura, mid yellow, white-hot core)
+    ctx.rotate(dirAngle);
+
+    const startHalfW = eyeDist * 0.14 * power;
+    const endHalfW = eyeDist * 1.85 * power * flicker;
+
+    // Outer fiery orange bloom cone
+    const outerGrad = ctx.createLinearGradient(0, 0, beamLength, 0);
+    outerGrad.addColorStop(0, 'rgba(255, 180, 50, 0.92)');
+    outerGrad.addColorStop(0.4, 'rgba(249, 115, 22, 0.65)');
+    outerGrad.addColorStop(1, 'rgba(234, 88, 12, 0.18)');
+    ctx.fillStyle = outerGrad;
+    ctx.shadowColor = '#f97316';
+    ctx.shadowBlur = eyeDist * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(0, -startHalfW * 1.5);
+    ctx.lineTo(beamLength, -endHalfW * 1.45);
+    ctx.lineTo(beamLength, endHalfW * 1.45);
+    ctx.lineTo(0, startHalfW * 1.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid golden-yellow beam cone
+    const midGrad = ctx.createLinearGradient(0, 0, beamLength, 0);
+    midGrad.addColorStop(0, 'rgba(255, 250, 180, 1)');
+    midGrad.addColorStop(0.5, 'rgba(253, 224, 71, 0.85)');
+    midGrad.addColorStop(1, 'rgba(250, 204, 21, 0.35)');
+    ctx.fillStyle = midGrad;
+    ctx.shadowColor = '#fde047';
+    ctx.shadowBlur = eyeDist * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(0, -startHalfW * 0.95);
+    ctx.lineTo(beamLength, -endHalfW * 0.9);
+    ctx.lineTo(beamLength, endHalfW * 0.9);
+    ctx.lineTo(0, startHalfW * 0.95);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner blinding white-hot laser core
+    const coreGrad = ctx.createLinearGradient(0, 0, beamLength, 0);
+    coreGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    coreGrad.addColorStop(0.65, 'rgba(255, 255, 240, 0.92)');
+    coreGrad.addColorStop(1, 'rgba(255, 255, 220, 0.45)');
+    ctx.fillStyle = coreGrad;
+    ctx.shadowBlur = eyeDist * 0.15;
+    ctx.beginPath();
+    ctx.moveTo(0, -startHalfW * 0.48);
+    ctx.lineTo(beamLength, -endHalfW * 0.48);
+    ctx.lineTo(beamLength, endHalfW * 0.48);
+    ctx.lineTo(0, startHalfW * 0.48);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  });
+
   ctx.restore();
 }
 

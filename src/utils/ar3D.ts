@@ -2,16 +2,14 @@ import * as THREE from 'three';
 import { mapLandmarkToCanvas, type FaceLandmark } from './faceEffects';
 import type { FaceEffectId } from '../types/photobooth';
 
-export type AR3DEffectId = Exclude<FaceEffectId, 'none' | 'hearteyes'>;
+export type AR3DEffectId = 'crown';
 
 export function is3DEffect(id: FaceEffectId): id is AR3DEffectId {
-  return id === 'crown' || id === 'cat';
+  return id === 'crown';
 }
 
 /**
- * Unified Three.js 3D AR Renderer with Head Occluder.
- * Renders 3D Crown, Sunglasses, Devil Horns, Cat, Dog, Butterfly Halo, and Rainbow
- * anchored to MediaPipe 3D facial transformation matrix + landmarks.
+ * Three.js 3D AR Renderer with Head Occluder for the 360° Royal Crown.
  */
 export class AR3DRenderer {
   private renderer: THREE.WebGLRenderer;
@@ -20,31 +18,7 @@ export class AR3DRenderer {
   private headGroup: THREE.Group;
   private smoothedQuat = new THREE.Quaternion();
   private hasQuat = false;
-
   private effectGroups: Record<AR3DEffectId, THREE.Group>;
-
-  // Animated sub-parts
-  private dogEarLeft!: THREE.Group;
-  private dogEarRight!: THREE.Group;
-  private dogTongue!: THREE.Group;
-  private dogNose!: THREE.Group;
-
-  private catNose!: THREE.Group;
-  private catWhiskers!: THREE.Group;
-
-  private glassesGroup!: THREE.Group;
-
-  private devilEmbers: THREE.Mesh[] = [];
-
-  private butterflyWings: { left: THREE.Group; right: THREE.Group; root: THREE.Group; baseY: number; phase: number }[] = [];
-  private butterflyDust: THREE.Mesh[] = [];
-
-  private rainbowStream!: THREE.Group;
-  private rainbowBands: THREE.Mesh[] = [];
-  private rainbowMouthGroup!: THREE.Group;
-  private rainbowStars: THREE.Mesh[] = [];
-
-  // Shared materials
   private rubyMat: THREE.MeshStandardMaterial;
   private emeraldMat: THREE.MeshStandardMaterial;
 
@@ -65,7 +39,6 @@ export class AR3DRenderer {
     this.camera.position.set(0, 0, 10);
     this.camera.lookAt(0, 0, 0);
 
-    // Studio Lighting
     const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x3b2f1e, 1.45);
     this.scene.add(hemiLight);
 
@@ -102,12 +75,6 @@ export class AR3DRenderer {
 
     this.effectGroups = {
       crown: this.buildRoyalCrown(),
-      glasses: this.buildSunglasses(),
-      devil: this.buildDevilHorns(),
-      cat: this.buildCat(),
-      dog: this.buildDog(),
-      butterfly: this.buildButterflyHalo(),
-      rainbow: this.buildRainbow(),
     };
 
     Object.values(this.effectGroups).forEach((g) => {
@@ -122,8 +89,6 @@ export class AR3DRenderer {
       depthWrite: true,
     });
 
-    // Cranium cylinder + dome so back of 3D effects (crown, glasses arms, halo, ears)
-    // cleanly hide behind the user's real head and hair
     const cylGeo = new THREE.CylinderGeometry(0.495, 0.46, 0.72, 48);
     const cylMesh = new THREE.Mesh(cylGeo, occluderMat);
     cylMesh.position.set(0, -0.02, -0.05);
@@ -312,416 +277,6 @@ export class AR3DRenderer {
     return crownGroup;
   }
 
-  private buildSunglasses(): THREE.Group {
-    const group = new THREE.Group();
-    this.glassesGroup = group;
-
-    const frameMat = new THREE.MeshStandardMaterial({
-      color: 0xf43f5e,
-      metalness: 0.75,
-      roughness: 0.2,
-    });
-
-    const lensMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0f172a,
-      emissive: 0x1e1b4b,
-      metalness: 0.35,
-      roughness: 0.05,
-      transparent: true,
-      opacity: 0.88,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-    });
-
-    const lensW = 0.28;
-    const lensH = 0.19;
-
-    const lensShape = new THREE.Shape();
-    const r = 0.045;
-    lensShape.moveTo(-lensW / 2 + r, lensH / 2);
-    lensShape.lineTo(lensW / 2 - r, lensH / 2);
-    lensShape.quadraticCurveTo(lensW / 2, lensH / 2, lensW / 2, lensH / 2 - r);
-    lensShape.lineTo(lensW / 2, -lensH / 2 + r * 1.5);
-    lensShape.quadraticCurveTo(lensW / 2, -lensH / 2, 0, -lensH / 2);
-    lensShape.quadraticCurveTo(-lensW / 2, -lensH / 2, -lensW / 2, -lensH / 2 + r * 1.5);
-    lensShape.lineTo(-lensW / 2, lensH / 2 - r);
-    lensShape.quadraticCurveTo(-lensW / 2, lensH / 2, -lensW / 2 + r, lensH / 2);
-
-    const lensGeo = new THREE.ShapeGeometry(lensShape);
-    const rimGeo = new THREE.ExtrudeGeometry(lensShape, {
-      depth: 0.025,
-      bevelEnabled: true,
-      bevelThickness: 0.008,
-      bevelSize: 0.012,
-      bevelSegments: 2,
-    });
-
-    [-1, 1].forEach((side) => {
-      const lensHolder = new THREE.Group();
-      lensHolder.position.set(side * 0.2, 0, 0.44);
-      lensHolder.rotation.y = side * 0.14;
-
-      const rim = new THREE.Mesh(rimGeo, frameMat);
-      rim.position.z = -0.012;
-      rim.renderOrder = 1;
-      lensHolder.add(rim);
-
-      const lens = new THREE.Mesh(lensGeo, lensMat);
-      lens.position.z = 0.018;
-      lens.renderOrder = 1;
-      lensHolder.add(lens);
-
-      group.add(lensHolder);
-
-      // 3D Temple arms wrapping back to ears (occluded by HeadOccluder when turning!)
-      const armGeo = new THREE.BoxGeometry(0.02, 0.026, 0.56);
-      const arm = new THREE.Mesh(armGeo, frameMat);
-      arm.position.set(side * 0.42, 0.04, 0.18);
-      arm.rotation.y = side * 0.12;
-      arm.renderOrder = 1;
-      group.add(arm);
-    });
-
-    // Nose bridge
-    const bridgeGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.14, 12);
-    bridgeGeo.rotateZ(Math.PI / 2);
-    const bridge = new THREE.Mesh(bridgeGeo, frameMat);
-    bridge.position.set(0, 0.04, 0.45);
-    bridge.renderOrder = 1;
-    group.add(bridge);
-
-    return group;
-  }
-
-  private buildDevilHorns(): THREE.Group {
-    const group = new THREE.Group();
-    group.position.set(0, 0.2, -0.04);
-
-    const hornMat = new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      emissive: 0x450a0a,
-      metalness: 0.45,
-      roughness: 0.22,
-    });
-
-    [-1, 1].forEach((side) => {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.28, -0.02, 0.22),
-        new THREE.Vector3(side * 0.36, 0.16, 0.24),
-        new THREE.Vector3(side * 0.42, 0.34, 0.18),
-        new THREE.Vector3(side * 0.35, 0.48, 0.12),
-      ]);
-
-      // Tapered horn using stacked segments along curve
-      const segments = 16;
-      for (let i = 0; i < segments; i++) {
-        const t0 = i / segments;
-        const t1 = (i + 1) / segments;
-        const p0 = curve.getPoint(t0);
-        const p1 = curve.getPoint(t1);
-        const r0 = 0.085 * (1 - t0 * 0.88);
-        const r1 = 0.085 * (1 - t1 * 0.88);
-        const len = p0.distanceTo(p1);
-
-        const segGeo = new THREE.CylinderGeometry(r1, r0, len * 1.1, 16);
-        const seg = new THREE.Mesh(segGeo, hornMat);
-        seg.position.copy(p0).lerp(p1, 0.5);
-        seg.quaternion.setFromUnitVectors(
-          new THREE.Vector3(0, 1, 0),
-          p1.clone().sub(p0).normalize()
-        );
-        seg.renderOrder = 1;
-        group.add(seg);
-      }
-    });
-
-    // Floating 3D embers
-    const emberMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
-    for (let i = 0; i < 6; i++) {
-      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), emberMat);
-      ember.position.set((i - 2.5) * 0.18, 0.25 + (i % 3) * 0.12, 0.18);
-      ember.renderOrder = 1;
-      this.devilEmbers.push(ember);
-      group.add(ember);
-    }
-
-    return group;
-  }
-
-  private buildCat(): THREE.Group {
-    const group = new THREE.Group();
-    // Centered lower & larger so it completely covers chin, jaw, cheeks, and forehead in 3D
-    group.position.set(0, -0.26, 0.08);
-
-    // Load photorealistic transparent cat head texture
-    const loader = new THREE.TextureLoader();
-    const catTex = loader.load('/filters/cat-mask.png');
-    catTex.colorSpace = THREE.SRGBColorSpace;
-    catTex.minFilter = THREE.LinearFilter;
-    catTex.magFilter = THREE.LinearFilter;
-
-    // 3D curved plush dome geometry so the cat face bends & turns naturally in 3D with yaw/pitch
-    const size = 1.92;
-    const domeGeo = new THREE.PlaneGeometry(size, size, 28, 28);
-    const posAttr = domeGeo.attributes.position;
-    for (let i = 0; i < posAttr.count; i++) {
-      const x = posAttr.getX(i);
-      const y = posAttr.getY(i);
-      const nx = x / (size * 0.5);
-      const ny = y / (size * 0.5);
-      const rSq = Math.min(1.0, nx * nx * 0.72 + ny * ny * 0.65);
-      const zCurve = Math.cos(Math.sqrt(rSq) * (Math.PI * 0.48)) * 0.36;
-      posAttr.setZ(i, zCurve);
-    }
-    domeGeo.computeVertexNormals();
-
-    const catMat = new THREE.MeshBasicMaterial({
-      map: catTex,
-      transparent: true,
-      alphaTest: 0.04,
-      side: THREE.DoubleSide,
-    });
-
-    const catFrontMesh = new THREE.Mesh(domeGeo, catMat);
-    catFrontMesh.renderOrder = 2;
-    group.add(catFrontMesh);
-
-    // Soft plush 3D backing volume behind the cat mask so side-turns look 3D & solid
-    const backGeo = new THREE.SphereGeometry(0.66, 28, 22);
-    backGeo.scale(1.06, 0.96, 0.85);
-    const backMat = new THREE.MeshStandardMaterial({
-      color: 0xc2b6a6,
-      roughness: 0.85,
-      metalness: 0.02,
-    });
-    const backMesh = new THREE.Mesh(backGeo, backMat);
-    backMesh.position.set(0, -0.06, -0.26);
-    backMesh.renderOrder = 1;
-    group.add(backMesh);
-
-    // Keep unused refs initialized cleanly
-    this.catNose = new THREE.Group();
-    this.catWhiskers = new THREE.Group();
-
-    return group;
-  }
-
-  private buildDog(): THREE.Group {
-    const group = new THREE.Group();
-
-    const earMat = new THREE.MeshStandardMaterial({
-      color: 0x92400e,
-      roughness: 0.6,
-      metalness: 0.05,
-    });
-    const innerMat = new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      roughness: 0.65,
-    });
-
-    const createFloppyEar = (side: number) => {
-      const earPivot = new THREE.Group();
-      earPivot.position.set(side * 0.46, 0.24, -0.02);
-      earPivot.rotation.z = side * 0.18;
-
-      const earGeo = new THREE.SphereGeometry(0.18, 20, 20);
-      earGeo.scale(0.68, 1.9, 0.42);
-      const earMesh = new THREE.Mesh(earGeo, earMat);
-      earMesh.position.set(side * 0.06, -0.26, 0.04);
-      earMesh.rotation.z = side * 0.2;
-      earMesh.renderOrder = 1;
-      earPivot.add(earMesh);
-
-      const innerGeo = new THREE.SphereGeometry(0.11, 16, 16);
-      innerGeo.scale(0.6, 1.5, 0.35);
-      const innerMesh = new THREE.Mesh(innerGeo, innerMat);
-      innerMesh.position.set(side * 0.05, -0.26, 0.08);
-      innerMesh.rotation.z = side * 0.2;
-      innerMesh.renderOrder = 1;
-      earPivot.add(innerMesh);
-
-      return earPivot;
-    };
-
-    this.dogEarLeft = createFloppyEar(-1);
-    this.dogEarRight = createFloppyEar(1);
-    group.add(this.dogEarLeft);
-    group.add(this.dogEarRight);
-
-    // 3D Glossy Puppy Nose
-    this.dogNose = new THREE.Group();
-    const noseMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1c1917,
-      roughness: 0.12,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-    });
-    const noseGeo = new THREE.SphereGeometry(0.095, 20, 20);
-    noseGeo.scale(1.3, 0.9, 0.85);
-    const noseMesh = new THREE.Mesh(noseGeo, noseMat);
-    noseMesh.renderOrder = 1;
-    this.dogNose.add(noseMesh);
-    group.add(this.dogNose);
-
-    // 3D Interactive Pink Tongue
-    this.dogTongue = new THREE.Group();
-    const tongueMat = new THREE.MeshStandardMaterial({
-      color: 0xfb7185,
-      roughness: 0.25,
-    });
-    const tongueGeo = new THREE.SphereGeometry(0.11, 20, 20);
-    tongueGeo.scale(0.92, 1.65, 0.38);
-    const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
-    tongueMesh.position.set(0, -0.14, 0.04);
-    tongueMesh.rotation.x = 0.28;
-    tongueMesh.renderOrder = 1;
-    this.dogTongue.add(tongueMesh);
-    this.dogTongue.visible = false;
-    group.add(this.dogTongue);
-
-    return group;
-  }
-
-  private buildButterflyHalo(): THREE.Group {
-    const group = new THREE.Group();
-    group.position.set(0, 0.38, -0.04);
-
-    const palette = [
-      [0xf472b6, 0xfde047],
-      [0x38bdf8, 0xc084fc],
-      [0xfbbf24, 0xfb7185],
-      [0xc084fc, 0x38bdf8],
-      [0xfde047, 0xf472b6],
-    ];
-
-    // Orbit 5 3D butterflies in a 360-degree halo around the head
-    const count = 5;
-    for (let i = 0; i < count; i++) {
-      const theta = ((i - 2) / 2.2) * 1.1; // arc around front & sides
-      const r = 0.62;
-      const root = new THREE.Group();
-      const baseY = Math.cos(theta) * 0.08;
-      root.position.set(Math.sin(theta) * r, baseY, Math.cos(theta) * r - 0.05);
-      root.rotation.y = theta;
-
-      const [c1, c2] = palette[i % palette.length];
-      const wingMat = new THREE.MeshStandardMaterial({
-        color: c1,
-        emissive: c2,
-        emissiveIntensity: 0.35,
-        roughness: 0.25,
-        side: THREE.DoubleSide,
-      });
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.4 });
-
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.08, 6, 12), bodyMat);
-      body.renderOrder = 1;
-      root.add(body);
-
-      const wingShape = new THREE.Shape();
-      wingShape.moveTo(0, 0);
-      wingShape.bezierCurveTo(0.06, 0.14, 0.2, 0.1, 0.14, -0.01);
-      wingShape.bezierCurveTo(0.14, -0.09, 0.05, -0.1, 0, -0.03);
-      const wingGeo = new THREE.ShapeGeometry(wingShape);
-
-      const leftWing = new THREE.Group();
-      const leftMesh = new THREE.Mesh(wingGeo, wingMat);
-      leftMesh.scale.x = -1;
-      leftMesh.renderOrder = 1;
-      leftWing.add(leftMesh);
-
-      const rightWing = new THREE.Group();
-      const rightMesh = new THREE.Mesh(wingGeo, wingMat);
-      rightMesh.renderOrder = 1;
-      rightWing.add(rightMesh);
-
-      root.add(leftWing);
-      root.add(rightWing);
-      group.add(root);
-
-      this.butterflyWings.push({
-        left: leftWing,
-        right: rightWing,
-        root,
-        baseY,
-        phase: i * 1.3,
-      });
-    }
-
-    const dustMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    for (let i = 0; i < 8; i++) {
-      const dust = new THREE.Mesh(new THREE.OctahedronGeometry(0.018, 0), dustMat);
-      const a = (i / 8) * Math.PI * 2;
-      dust.position.set(Math.sin(a) * 0.58, 0.05, Math.cos(a) * 0.58);
-      dust.renderOrder = 1;
-      this.butterflyDust.push(dust);
-      group.add(dust);
-    }
-
-    return group;
-  }
-
-  private buildRainbow(): THREE.Group {
-    const group = new THREE.Group();
-    this.rainbowMouthGroup = new THREE.Group();
-    group.add(this.rainbowMouthGroup);
-
-    // 3D Fluffy Clouds at mouth corners
-    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
-    [-0.14, 0.14].forEach((cx) => {
-      const puff1 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 14), cloudMat);
-      puff1.position.set(cx, 0, 0.02);
-      puff1.renderOrder = 1;
-      this.rainbowMouthGroup.add(puff1);
-
-      const puff2 = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), cloudMat);
-      puff2.position.set(cx * 1.45, -0.015, 0.01);
-      puff2.renderOrder = 1;
-      this.rainbowMouthGroup.add(puff2);
-    });
-
-    // 3D Rainbow 6-band stream
-    this.rainbowStream = new THREE.Group();
-    const colors = [0xef4444, 0xf97316, 0xeab308, 0x22c55e, 0x3b82f6, 0xa855f7];
-    const bandW = 0.042;
-    const totalW = bandW * colors.length;
-    colors.forEach((col, i) => {
-      const mat = new THREE.MeshStandardMaterial({
-        color: col,
-        emissive: col,
-        emissiveIntensity: 0.25,
-        roughness: 0.3,
-      });
-      const bandGeo = new THREE.BoxGeometry(bandW * 1.05, 0.78, 0.06);
-      const band = new THREE.Mesh(bandGeo, mat);
-      band.position.set(-totalW / 2 + bandW * (i + 0.5), -0.4, 0.04);
-      band.renderOrder = 1;
-      this.rainbowBands.push(band);
-      this.rainbowStream.add(band);
-    });
-    this.rainbowStream.visible = false;
-    this.rainbowMouthGroup.add(this.rainbowStream);
-
-    // Orbiting 3D Golden Stars
-    const starMat = new THREE.MeshStandardMaterial({
-      color: 0xfde047,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.4,
-      metalness: 0.6,
-      roughness: 0.2,
-    });
-    for (let i = 0; i < 6; i++) {
-      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), starMat);
-      const a = (i / 6) * Math.PI * 2;
-      star.position.set(Math.sin(a) * 0.56, 0.26, Math.cos(a) * 0.56);
-      star.renderOrder = 1;
-      this.rainbowStars.push(star);
-      group.add(star);
-    }
-
-    return group;
-  }
-
   public render(
     effectId: AR3DEffectId,
     landmarks: FaceLandmark[],
@@ -731,7 +286,7 @@ export class AR3DRenderer {
     destW: number,
     destH: number,
     mirror = true,
-    timeMs = 0
+    _timeMs = 0
   ): HTMLCanvasElement | null {
     if (landmarks.length < 468 || !videoW || !videoH || !destW || !destH) {
       return null;
@@ -751,33 +306,10 @@ export class AR3DRenderer {
     const faceLeft = map(234);
     const faceRight = map(454);
     const chin = map(152);
-    const noseTip = map(1);
-    const leftEye = {
-      x: (map(33).x + map(133).x) / 2,
-      y: (map(33).y + map(133).y) / 2,
-    };
-    const rightEye = {
-      x: (map(362).x + map(263).x) / 2,
-      y: (map(362).y + map(263).y) / 2,
-    };
-    const eyeCenter = {
-      x: (leftEye.x + rightEye.x) / 2,
-      y: (leftEye.y + rightEye.y) / 2,
-    };
-    const upperLip = map(13);
-    const lowerLip = map(14);
-    const mouthCenter = {
-      x: (upperLip.x + lowerLip.x) / 2,
-      y: (upperLip.y + lowerLip.y) / 2,
-    };
 
     const headCenterX = (faceLeft.x + faceRight.x) / 2;
     const headCenterY = forehead.y * 0.96 + chin.y * 0.04;
-
     const faceWidthPx = Math.hypot(faceRight.x - faceLeft.x, faceRight.y - faceLeft.y);
-    const faceHeightPx = Math.hypot(chin.x - forehead.x, chin.y - forehead.y);
-    const mouthOpenRatio =
-      Math.hypot(lowerLip.x - upperLip.x, lowerLip.y - upperLip.y) / Math.max(1, faceHeightPx);
 
     const camDist = this.camera.position.z;
     const vFovRad = THREE.MathUtils.degToRad(this.camera.fov);
@@ -822,65 +354,9 @@ export class AR3DRenderer {
     }
     this.headGroup.quaternion.copy(this.smoothedQuat);
 
-    // Toggle active 3D effect group
     (Object.keys(this.effectGroups) as AR3DEffectId[]).forEach((key) => {
       this.effectGroups[key].visible = key === effectId;
     });
-
-    // Dynamic landmark-relative Y offsets inside headGroup
-    const scalePx = Math.max(1, faceWidthPx * 1.12 * Math.min(1.22, yawComp));
-    const eyeLocalY = -Math.hypot(eyeCenter.x - forehead.x, eyeCenter.y - forehead.y) / scalePx;
-    const noseLocalY = -Math.hypot(noseTip.x - forehead.x, noseTip.y - forehead.y) / scalePx;
-    const mouthLocalY = -Math.hypot(mouthCenter.x - forehead.x, mouthCenter.y - forehead.y) / scalePx;
-
-    if (effectId === 'glasses') {
-      this.glassesGroup.position.set(0, eyeLocalY, 0);
-    } else if (effectId === 'cat') {
-      this.catNose.position.set(0, noseLocalY, 0.52);
-      this.catWhiskers.position.set(0, noseLocalY - 0.04, 0.44);
-    } else if (effectId === 'dog') {
-      this.dogNose.position.set(0, noseLocalY, 0.53);
-      this.dogEarLeft.rotation.z = -0.18 + Math.sin(timeMs * 0.005) * 0.06;
-      this.dogEarRight.rotation.z = 0.18 - Math.sin(timeMs * 0.005) * 0.06;
-      if (mouthOpenRatio > 0.048) {
-        this.dogTongue.visible = true;
-        this.dogTongue.position.set(0, mouthLocalY, 0.46);
-        const pant = 1 + Math.sin(timeMs * 0.015) * 0.1;
-        this.dogTongue.scale.set(1, pant, 1);
-      } else {
-        this.dogTongue.visible = false;
-      }
-    } else if (effectId === 'devil') {
-      this.devilEmbers.forEach((e, i) => {
-        const cycle = ((timeMs * 0.0005 + i * 0.18) % 1);
-        e.position.y = 0.18 + cycle * 0.45;
-        e.scale.setScalar(1 - cycle * 0.6);
-      });
-    } else if (effectId === 'butterfly') {
-      this.butterflyWings.forEach((b) => {
-        const flap = Math.sin(timeMs * 0.015 + b.phase) * 0.72;
-        b.left.rotation.y = flap;
-        b.right.rotation.y = -flap;
-        b.root.position.y = b.baseY + Math.sin(timeMs * 0.004 + b.phase) * 0.04;
-      });
-      this.butterflyDust.forEach((d, i) => {
-        d.rotation.y = timeMs * 0.003 + i;
-        d.position.y = 0.04 + Math.sin(timeMs * 0.005 + i) * 0.08;
-      });
-    } else if (effectId === 'rainbow') {
-      this.rainbowMouthGroup.position.set(0, mouthLocalY, 0.46);
-      this.rainbowStream.visible = mouthOpenRatio > 0.045;
-      if (this.rainbowStream.visible) {
-        this.rainbowBands.forEach((band, i) => {
-          band.position.z = 0.04 + Math.sin(timeMs * 0.012 + i * 0.7) * 0.018;
-        });
-      }
-      this.rainbowStars.forEach((star, i) => {
-        const a = (i / 6) * Math.PI * 2 + timeMs * 0.0015;
-        star.position.set(Math.sin(a) * 0.58, 0.26 + Math.sin(timeMs * 0.005 + i) * 0.05, Math.cos(a) * 0.58);
-        star.rotation.y = timeMs * 0.004;
-      });
-    }
 
     this.renderer.render(this.scene, this.camera);
     return this.renderer.domElement;

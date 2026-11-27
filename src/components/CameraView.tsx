@@ -397,33 +397,20 @@ export const CameraView: React.FC<CameraViewProps> = ({
         }
       }
 
-      // Draw hand heart on captured photo too
-      if (activeEffectRef.current === 'hearteyes') {
-        let handsForCapture: any = lastHandsRef.current;
-        try {
-          const detected = detectHandsForVideo(localVideo);
-          if (detected && detected.length > 0) {
-            handsForCapture = detected;
-          }
-        } catch {
-          // keep cached hands
-        }
-        if (handsForCapture) {
-          drawHandHeart(
-            ctx,
-            handsForCapture,
-            localVideo.videoWidth,
-            localVideo.videoHeight,
-            0,
-            0,
-            canvas.width,
-            canvas.height,
-            true,
-            performance.now()
-          );
-        }
-
-
+      // Draw hand heart on captured photo ONLY when the actual heart gesture is active
+      if (activeEffectRef.current === 'hearteyes' && gestureActiveRef.current && lastHandsRef.current) {
+        drawHandHeart(
+          ctx,
+          lastHandsRef.current,
+          localVideo.videoWidth,
+          localVideo.videoHeight,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+          true,
+          performance.now()
+        );
       }
     }
   } else {
@@ -840,15 +827,39 @@ const captureWithFlash = async (): Promise<string> => {
             }
 
             let gestureOk = false;
-            if (hands && hands.length >= 2) {
-              gestureOk = true;
-            } else if (hands && hands.length > 0) {
+            if (hands && hands.length >= 2 && hands[0].length >= 21 && hands[1].length >= 21) {
+              // Strict Two-Hand Heart: both index tips close & above both thumb tips, which are also close
+              const h0 = hands[0];
+              const h1 = hands[1];
+              const size0 = Math.hypot(h0[0].x - h0[9].x, h0[0].y - h0[9].y);
+              const size1 = Math.hypot(h1[0].x - h1[9].x, h1[0].y - h1[9].y);
+              const avgSize = Math.max(0.05, (size0 + size1) / 2);
+
+              const indexTipsDist = Math.hypot(h0[8].x - h1[8].x, h0[8].y - h1[8].y);
+              const thumbTipsDist = Math.hypot(h0[4].x - h1[4].x, h0[4].y - h1[4].y);
+              const indexAboveThumbs = (h0[8].y + h1[8].y) / 2 < (h0[4].y + h1[4].y) / 2;
+
+              gestureOk =
+                indexTipsDist < avgSize * 0.6 &&
+                thumbTipsDist < avgSize * 0.7 &&
+                indexAboveThumbs;
+            } else if (hands && hands.length === 1 && hands[0].length >= 21) {
+              // Strict One-Hand Korean Finger Heart: thumb & index tips actually touching/crossed + other 3 fingers folded
               const h = hands[0];
-              const tipsClose = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y) < 0.15;
+              const handSize = Math.max(0.05, Math.hypot(h[0].x - h[9].x, h[0].y - h[9].y));
+              const tipsDist = Math.hypot(h[4].x - h[8].x, h[4].y - h[8].y);
+              const thumbNearIndexJoint = Math.hypot(h[4].x - h[7].x, h[4].y - h[7].y) < handSize * 0.42;
+              const indexUp = h[8].y < h[5].y;
               const middleFolded = h[12].y > h[10].y;
               const ringFolded = h[16].y > h[14].y;
               const pinkyFolded = h[20].y > h[18].y;
-              gestureOk = tipsClose && middleFolded && ringFolded && pinkyFolded;
+              gestureOk =
+                tipsDist < handSize * 0.34 &&
+                thumbNearIndexJoint &&
+                indexUp &&
+                middleFolded &&
+                ringFolded &&
+                pinkyFolded;
             }
             if (gestureOk) {
               gestureActiveRef.current = true;

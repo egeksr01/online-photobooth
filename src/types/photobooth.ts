@@ -11,7 +11,7 @@ export type FaceEffectId =
   | 'dog'
   | 'rainbow'
   | 'butterfly'
-  | 'cat'
+  | 'laser'
   | 'hearteyes'
   | 'glasses'
   | 'crown'
