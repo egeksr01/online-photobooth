@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   Download,
   RotateCcw,
@@ -57,7 +57,10 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
 
   const [isExporting, setIsExporting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const previewContainerRef = useRef<HTMLDivElement>(null);
+  const draggingStickerIdRef = useRef<string | null>(null);
 
   const is8Layout = config.layout === 'film8' || config.layout === 'strip8';
   const activePhotos = is8Layout
@@ -70,19 +73,123 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
     const newSticker: StickerItem = {
       id: Math.random().toString(36).substring(2, 9),
       emoji,
-      x: 35 + Math.random() * 30,
-      y: 40 + Math.random() * 40,
-      size: 26,
+      x: 50,
+      y: 50,
+      size: 28,
     };
     setConfig((prev) => ({
       ...prev,
       stickers: [...prev.stickers, newSticker],
     }));
+    setSelectedStickerId(newSticker.id);
   };
 
   const handleClearStickers = () => {
     setConfig((prev) => ({ ...prev, stickers: [] }));
+    setSelectedStickerId(null);
   };
+
+  const handleRemoveSticker = (id: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      stickers: prev.stickers.filter((s) => s.id !== id),
+    }));
+    if (selectedStickerId === id) {
+      setSelectedStickerId(null);
+    }
+  };
+
+  const handleStickerSizeChange = (id: string, size: number) => {
+    setConfig((prev) => ({
+      ...prev,
+      stickers: prev.stickers.map((s) => (s.id === id ? { ...s, size } : s)),
+    }));
+  };
+
+  const updateStickerPosition = (id: string, clientX: number, clientY: number) => {
+    const container = previewContainerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const sticker = config.stickers.find((s) => s.id === id);
+    const padX = sticker ? Math.min(50, (sticker.size / 2 / rect.width) * 100) : 0;
+    const padY = sticker ? Math.min(50, (sticker.size / 2 / rect.height) * 100) : 0;
+
+    const x = Math.max(padX, Math.min(100 - padX, ((clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(padY, Math.min(100 - padY, ((clientY - rect.top) / rect.height) * 100));
+
+    setConfig((prev) => ({
+      ...prev,
+      stickers: prev.stickers.map((s) => (s.id === id ? { ...s, x, y } : s)),
+    }));
+  };
+
+  const handleStickerPointerDown = (e: ReactPointerEvent<HTMLDivElement>, id: string) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setSelectedStickerId(id);
+    draggingStickerIdRef.current = id;
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleStickerPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const id = draggingStickerIdRef.current;
+    if (!id) return;
+    updateStickerPosition(id, e.clientX, e.clientY);
+  };
+
+  const handleStickerPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (draggingStickerIdRef.current) {
+      draggingStickerIdRef.current = null;
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    }
+  };
+
+  const selectedSticker = config.stickers.find((s) => s.id === selectedStickerId) ?? null;
+
+  const renderStickers = () =>
+    config.stickers.map((s) => {
+      const isSelected = s.id === selectedStickerId;
+      return (
+        <div
+          key={s.id}
+          onPointerDown={(e) => handleStickerPointerDown(e, s.id)}
+          onPointerMove={handleStickerPointerMove}
+          onPointerUp={handleStickerPointerUp}
+          onPointerCancel={handleStickerPointerUp}
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute select-none cursor-grab active:cursor-grabbing touch-none drop-shadow-md z-20 transition-shadow ${
+            isSelected ? 'ring-2 ring-rose-400/90 rounded-lg bg-black/15 px-1' : ''
+          }`}
+          style={{
+            left: `${s.x}%`,
+            top: `${s.y}%`,
+            fontSize: `${s.size}px`,
+            lineHeight: 1,
+            transform: 'translate(-50%, -50%)',
+          }}
+        >
+          <span>{s.emoji}</span>
+          {isSelected && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleRemoveSticker(s.id);
+              }}
+              className="absolute -top-2.5 -right-2.5 w-5 h-5 rounded-full bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold flex items-center justify-center shadow-md"
+              title="Çıkartmayı sil"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      );
+    });
 
   const handleDownload = async () => {
     try {
@@ -379,6 +486,10 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
                 </button>
               ))}
             </div>
+            <p className="text-[11px] text-slate-400 mt-2 flex items-center gap-1.5">
+              <span className="text-rose-400">↔</span>
+              Çıkartmayı ekleyip sürükleyerek istediğin yere taşı, boyutunu ayarla.
+            </p>
           </div>
         </div>
 
@@ -386,11 +497,42 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
         <div className="lg:col-span-7 flex flex-col items-center justify-center">
           <div
             ref={previewRef}
-            className="w-full flex items-center justify-center p-4 md:p-8 bg-slate-950/60 border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl relative"
+            className="w-full flex flex-col items-center justify-center p-4 md:p-8 bg-slate-950/60 border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl relative"
+            onClick={() => setSelectedStickerId(null)}
           >
+            {/* Sticker Controls Bar (if a sticker is selected) */}
+            {selectedSticker && (
+              <div
+                className="mb-4 flex items-center gap-3 bg-slate-900/95 border border-rose-500/30 px-3.5 py-2 rounded-2xl shadow-xl z-30 backdrop-blur-md"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="text-xl">{selectedSticker.emoji}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-medium text-slate-300">Boyut:</span>
+                  <input
+                    type="range"
+                    min="16"
+                    max="64"
+                    value={selectedSticker.size}
+                    onChange={(e) => handleStickerSizeChange(selectedSticker.id, Number(e.target.value))}
+                    className="w-24 accent-rose-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                  />
+                  <span className="text-[11px] font-mono text-rose-300 w-6">{selectedSticker.size}px</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSticker(selectedSticker.id)}
+                  className="px-2.5 py-1 bg-red-500/20 hover:bg-red-500/30 text-red-300 rounded-lg text-xs font-semibold transition"
+                >
+                  Sil
+                </button>
+              </div>
+            )}
+
+            <div className="relative w-full flex items-center justify-center">
             {config.layout === 'film8' || config.layout === 'strip8' ? (
               /* 4+4 Double Strip (Film or Clean) */
-              <div className="relative w-full max-w-[520px]">
+              <div ref={previewContainerRef} className="relative w-full max-w-[520px]">
                 <div
                   className={`relative flex ${currentTheme.bg} rounded-2xl border ${currentTheme.border} shadow-2xl transition-all duration-300 overflow-hidden ${
                     config.layout === 'film8' ? 'py-4 px-1.5' : 'p-5'
@@ -499,23 +641,11 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
                   )}
                 </div>
 
-                {config.stickers.map((s) => (
-                  <span
-                    key={s.id}
-                    className="absolute select-none pointer-events-none drop-shadow-md"
-                    style={{
-                      left: `${s.x}%`,
-                      top: `${s.y}%`,
-                      fontSize: `${s.size}px`,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                  >
-                    {s.emoji}
-                  </span>
-                ))}
+                {renderStickers()}
               </div>
             ) : config.layout === 'strip' ? (
               <div
+                ref={previewContainerRef}
                 className={`relative w-full max-w-[340px] ${currentTheme.bg} p-5 rounded-2xl border ${currentTheme.border} shadow-2xl transition-all duration-300`}
               >
                 {config.headerText && (
@@ -551,23 +681,10 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
                     SNAP TOGETHER PHOTOBOOTH
                   </p>
                 </div>
-                {config.stickers.map((s) => (
-                  <span
-                    key={s.id}
-                    className="absolute select-none pointer-events-none drop-shadow-md"
-                    style={{
-                      left: `${s.x}%`,
-                      top: `${s.y}%`,
-                      fontSize: `${s.size}px`,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                  >
-                    {s.emoji}
-                  </span>
-                ))}
+                {renderStickers()}
               </div>
             ) : config.layout === 'film' ? (
-              <div className="relative w-full max-w-[360px]">
+              <div ref={previewContainerRef} className="relative w-full max-w-[360px]">
                 <div
                   className={`relative flex ${currentTheme.bg} rounded-xl border ${currentTheme.border} shadow-2xl transition-all duration-300 overflow-hidden py-4 px-1.5`}
                 >
@@ -630,23 +747,11 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
                     ))}
                   </div>
                 </div>
-                {config.stickers.map((s) => (
-                  <span
-                    key={s.id}
-                    className="absolute select-none pointer-events-none drop-shadow-md"
-                    style={{
-                      left: `${s.x}%`,
-                      top: `${s.y}%`,
-                      fontSize: `${s.size}px`,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                  >
-                    {s.emoji}
-                  </span>
-                ))}
+                {renderStickers()}
               </div>
             ) : (
               <div
+                ref={previewContainerRef}
                 className={`relative w-full max-w-[480px] ${currentTheme.bg} p-6 rounded-3xl border ${currentTheme.border} shadow-2xl transition-all duration-300`}
               >
                 {config.headerText && (
@@ -682,22 +787,10 @@ export const PhotoStripCustomizer: React.FC<PhotoStripCustomizerProps> = ({
                     SNAP TOGETHER PHOTOBOOTH
                   </p>
                 </div>
-                {config.stickers.map((s) => (
-                  <span
-                    key={s.id}
-                    className="absolute select-none pointer-events-none drop-shadow-md"
-                    style={{
-                      left: `${s.x}%`,
-                      top: `${s.y}%`,
-                      fontSize: `${s.size}px`,
-                      transform: 'translate(-50%, -50%)',
-                    }}
-                  >
-                    {s.emoji}
-                  </span>
-                ))}
+                {renderStickers()}
               </div>
             )}
+            </div>
           </div>
         </div>
       </div>
